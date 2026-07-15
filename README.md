@@ -73,6 +73,17 @@ python manage.py loaddata delta_force
 | GET | `/api/v1/service-types/` — active service types |
 | GET | `/api/v1/offerings/` — active offerings (game + service nested) |
 
+### Listings
+
+| Method | Path | Notes |
+|--------|------|--------|
+| GET | `/api/v1/listings/` | Public: **active** only |
+| POST | `/api/v1/listings/` | Auth: create → `pending_review` |
+| GET | `/api/v1/listings/mine/` | Auth: seller's listings |
+| GET | `/api/v1/listings/<id>/` | Public: **active** detail only |
+
+Manager **approve/reject** in Django Admin (actions on Listings).
+
 ## Tests
 
 ```bash
