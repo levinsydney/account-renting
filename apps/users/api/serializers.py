@@ -26,3 +26,10 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ("id", "username", "is_staff", "date_joined")
         read_only_fields = fields
+
+
+class PersonalSummarySerializer(serializers.Serializer):
+    active_listings_count = serializers.IntegerField()
+    open_orders_as_buyer = serializers.IntegerField()
+    open_orders_as_seller = serializers.IntegerField()
+    balance = serializers.DecimalField(max_digits=12, decimal_places=2)

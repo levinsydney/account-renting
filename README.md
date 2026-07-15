@@ -36,6 +36,7 @@ No WeChat/SMS login yet (Phase B+).
 | POST | `/api/v1/auth/token/` | `{ "username", "password" }` → `{ "access", "refresh" }` |
 | POST | `/api/v1/auth/token/refresh/` | `{ "refresh" }` → new access |
 | GET | `/api/v1/me/` | Header `Authorization: Bearer <access>` |
+| GET | `/api/v1/personal/summary/` | Auth: 我的 counts (active listings, open orders buyer/seller, balance `0`) — **not** under `/dashboard/` |
 
 **Manager (Django Admin):**
 

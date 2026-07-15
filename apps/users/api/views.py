@@ -6,7 +6,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.users.api.serializers import RegisterSerializer, UserSerializer
+from apps.users.api.serializers import (
+    PersonalSummarySerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
+from apps.users.services.personal_summary import get_personal_summary
 from apps.users.services.registration import UsernameTakenError, register_user
 
 
@@ -34,3 +39,21 @@ class MeView(APIView):
 
     def get(self, request: Request) -> Response:
         return Response(UserSerializer(request.user).data)
+
+
+class PersonalSummaryView(APIView):
+    """我的 — counts for the authenticated user only (not /dashboard/)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        summary = get_personal_summary(user=request.user)
+        data = PersonalSummarySerializer(
+            {
+                "active_listings_count": summary.active_listings_count,
+                "open_orders_as_buyer": summary.open_orders_as_buyer,
+                "open_orders_as_seller": summary.open_orders_as_seller,
+                "balance": summary.balance,
+            }
+        ).data
+        return Response(data)
