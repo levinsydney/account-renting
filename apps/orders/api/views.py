@@ -11,6 +11,7 @@ from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
 from apps.orders.services.cancel import OrderCancelError, cancel_pending_order
+from apps.orders.services.complete import complete_order_if_due
 from apps.orders.services.confirm_login import OrderConfirmLoginError, confirm_login
 from apps.orders.services.pay import OrderPayError, simulate_pay
 from apps.orders.services.place import OrderValidationError, place_order
@@ -53,6 +54,8 @@ class OrderDetailView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
+        # Check-on-read timer (Phase A; also run manage.py complete_expired_orders)
+        order = complete_order_if_due(order=order)
         return Response(OrderSerializer(order).data)
 
 

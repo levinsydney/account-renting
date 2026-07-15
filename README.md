@@ -97,6 +97,15 @@ Manager **approve/reject** in Django Admin (actions on Listings).
 
 Cannot order your own listing; listing must be `active`. Multiple pendings per listing OK until first pay wins. **No real payment gateway** — pay is simulated.
 
+**Rental end (Phase A):** when `ends_at` has passed, order → `completed` and listing → `active` again.  
+Triggered on **order detail GET** (check-on-read) and/or:
+
+```bash
+python manage.py complete_expired_orders
+```
+
+**Manager force-cancel:** Django Admin → Orders → action “Force-cancel selected (paid/active) and free listing”.
+
 ## Tests
 
 ```bash
