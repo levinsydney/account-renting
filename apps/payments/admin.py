@@ -1,8 +1,15 @@
-"""Payment + Disbursement Admin (Manager queue)."""
+"""Payment + Disbursement Admin (Manager queue + approve/reject)."""
 
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.db.models import QuerySet
+from django.http import HttpRequest
 
 from apps.payments.models import Disbursement, Payment
+from apps.payments.services.execute_disbursement import (
+    DisbursementError,
+    approve_and_execute_disbursement,
+    reject_disbursement,
+)
 
 
 @admin.register(Payment)
@@ -34,7 +41,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(Disbursement)
 class DisbursementAdmin(admin.ModelAdmin):
-    """Manager approval queue — execute actions land in ticket 06."""
+    """Manager approval queue: approve+execute or reject."""
 
     list_display = (
         "id",
@@ -64,3 +71,48 @@ class DisbursementAdmin(admin.ModelAdmin):
         "executed_at",
     )
     ordering = ("state", "-created_at")
+    actions = ("approve_and_execute_selected", "reject_selected")
+
+    @admin.action(description="Approve and execute selected disbursements")
+    def approve_and_execute_selected(
+        self, request: HttpRequest, queryset: QuerySet[Disbursement]
+    ) -> None:
+        ok = 0
+        for d in queryset:
+            try:
+                approve_and_execute_disbursement(disbursement=d)
+                ok += 1
+            except DisbursementError as exc:
+                self.message_user(
+                    request,
+                    f"#{d.pk}: {exc.message}",
+                    level=messages.ERROR,
+                )
+        if ok:
+            self.message_user(
+                request,
+                f"Executed {ok} disbursement(s).",
+                level=messages.SUCCESS,
+            )
+
+    @admin.action(description="Reject selected pending disbursements")
+    def reject_selected(
+        self, request: HttpRequest, queryset: QuerySet[Disbursement]
+    ) -> None:
+        ok = 0
+        for d in queryset:
+            try:
+                reject_disbursement(disbursement=d, reason="Rejected via Admin")
+                ok += 1
+            except DisbursementError as exc:
+                self.message_user(
+                    request,
+                    f"#{d.pk}: {exc.message}",
+                    level=messages.ERROR,
+                )
+        if ok:
+            self.message_user(
+                request,
+                f"Rejected {ok} disbursement(s).",
+                level=messages.SUCCESS,
+            )

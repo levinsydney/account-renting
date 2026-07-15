@@ -38,7 +38,9 @@ No WeChat/SMS login yet (Phase B+).
 | GET | `/api/v1/me/` | Header `Authorization: Bearer <access>` |
 | GET | `/api/v1/personal/summary/` | Auth: 我的 counts + `UserProfile.balance` — **not** under `/dashboard/` |
 
-**Disbursements (Phase B):** Manager reviews in Django Admin (`Disbursement` queue, states `pending_approval` …). Approve/execute in later ticket.
+**Disbursements (Phase B):** Manager queue in Django Admin → actions **Approve and execute** / **Reject**.  
+- `deposit_refund` / `full_refund` → Fake gateway refund  
+- `seller_payout` → credit `UserProfile.balance`
 
 **Manager (Django Admin):**
 
