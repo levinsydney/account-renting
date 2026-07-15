@@ -98,3 +98,5 @@ SIMPLE_JWT = {
 
 # Phase B: payment provider — "fake" default; wechat/alipay later (ticket 07)
 PAYMENT_GATEWAY = "fake"
+# Required when DEBUG=False for POST /api/v1/payments/fake/webhook/
+FAKE_PAYMENT_WEBHOOK_SECRET = ""

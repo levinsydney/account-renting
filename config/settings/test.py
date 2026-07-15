@@ -2,7 +2,9 @@
 
 from .base import *  # noqa: F403
 
-DEBUG = False
+DEBUG = True  # allow fake webhook without secret in tests
+ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
+FAKE_PAYMENT_WEBHOOK_SECRET = ""  # open stub in tests

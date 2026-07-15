@@ -1,8 +1,7 @@
-"""Simulated payment: first pay wins on a listing."""
+"""Mark order paid after successful payment (first-pay-wins side effects)."""
 
 from datetime import timedelta
 
-from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 from django.utils import timezone
 
@@ -18,23 +17,26 @@ class OrderPayError(Exception):
 
 
 @transaction.atomic
-def simulate_pay(*, order: Order, actor: AbstractBaseUser) -> Order:
-    """Mark order paid (no gateway). First successful pay rents the listing.
+def apply_successful_payment_to_order(*, order: Order) -> Order:
+    """Transition pending order → paid; rent listing; cancel sibling pendings.
 
-    ends_at = paid_at + rental_days (each day = 24 hours via timedelta).
-    Sibling pending orders on the same listing are cancelled.
+    Idempotent if order is already paid/active/completed.
     """
     order = (
         Order.objects.select_for_update()
         .select_related("listing")
         .get(pk=order.pk)
     )
-    listing = Listing.objects.select_for_update().get(pk=order.listing_id)
-
-    if order.buyer_id != actor.pk:
-        raise OrderPayError("Only the buyer can pay for this order.", forbidden=True)
+    if order.status in (
+        Order.Status.PAID,
+        Order.Status.ACTIVE,
+        Order.Status.COMPLETED,
+    ):
+        return order
     if order.status != Order.Status.PENDING:
-        raise OrderPayError("Only pending orders can be paid.")
+        raise OrderPayError(f"Cannot mark order paid from status={order.status}.")
+
+    listing = Listing.objects.select_for_update().get(pk=order.listing_id)
     if listing.status == Listing.Status.RENTED:
         raise OrderPayError("Listing is already rented.")
     if listing.status != Listing.Status.ACTIVE:
@@ -44,9 +46,7 @@ def simulate_pay(*, order: Order, actor: AbstractBaseUser) -> Order:
     order.status = Order.Status.PAID
     order.paid_at = now
     order.ends_at = now + timedelta(days=order.rental_days)
-    order.save(
-        update_fields=["status", "paid_at", "ends_at", "updated_at"],
-    )
+    order.save(update_fields=["status", "paid_at", "ends_at", "updated_at"])
 
     listing.status = Listing.Status.RENTED
     listing.save(update_fields=["status", "updated_at"])
@@ -58,5 +58,4 @@ def simulate_pay(*, order: Order, actor: AbstractBaseUser) -> Order:
         status=Order.Status.CANCELLED,
         updated_at=now,
     )
-
     return order

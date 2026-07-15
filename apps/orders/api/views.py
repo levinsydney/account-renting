@@ -13,8 +13,8 @@ from apps.orders.selectors import order_for_participant, orders_for_participant
 from apps.orders.services.cancel import OrderCancelError, cancel_pending_order
 from apps.orders.services.complete import complete_order_if_due
 from apps.orders.services.confirm_login import OrderConfirmLoginError, confirm_login
-from apps.orders.services.pay import OrderPayError, simulate_pay
 from apps.orders.services.place import OrderValidationError, place_order
+from apps.payments.services.legacy_pay import OrderPayError, simulate_pay
 
 
 class OrderListCreateView(APIView):

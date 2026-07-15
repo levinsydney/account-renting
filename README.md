@@ -131,7 +131,24 @@ pytest
 
 - Setting: `PAYMENT_GATEWAY=fake` (default). No live WeChat/Alipay until configured.
 - Gateway port: `apps.payments.gateways` — `get_payment_gateway()`, `FakePaymentGateway`.
-- Checkout API / webhooks: later Phase B tickets.
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/v1/orders/{id}/payments/` | Buyer; create Fake checkout (`created`) |
+| GET | `/api/v1/payments/{id}/` | Buyer/seller; poll status |
+| POST | `/api/v1/payments/fake/webhook/` | Mark payment succeeded → order `paid` (same first-pay-wins as before). If `FAKE_PAYMENT_WEBHOOK_SECRET` is set, send header `X-Fake-Payment-Secret`. |
+| POST | `/api/v1/orders/{id}/pay/` | **Compat:** create payment + succeed in one step (still uses Fake gateway) |
+
+Example Fake checkout:
+
+```bash
+# after login token + pending order id
+curl -s -X POST http://127.0.0.1:8000/api/v1/orders/1/payments/ \
+  -H "Authorization: Bearer $ACCESS"
+curl -s -X POST http://127.0.0.1:8000/api/v1/payments/fake/webhook/ \
+  -H "Content-Type: application/json" \
+  -d '{"payment_id": 1}'
+```
 
 Settings modules: `config.settings.local` (dev), `config.settings.test` (pytest).
 
