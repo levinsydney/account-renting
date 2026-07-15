@@ -107,6 +107,10 @@ class Disbursement(models.Model):
                 condition=models.Q(amount__gt=0),
                 name="payments_disbursement_amount_positive",
             ),
+            models.UniqueConstraint(
+                fields=["order", "type"],
+                name="payments_disbursement_unique_order_type",
+            ),
         ]
         indexes = [
             models.Index(fields=["state", "type"]),
