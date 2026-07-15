@@ -8,3 +8,4 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]
 FAKE_PAYMENT_WEBHOOK_SECRET = ""  # open stub in tests
+ALLOW_LEGACY_ONE_SHOT_PAY = True  # many suite tests still use one-shot pay

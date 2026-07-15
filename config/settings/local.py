@@ -5,6 +5,8 @@ from .base import *  # noqa: F403
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 FAKE_PAYMENT_WEBHOOK_SECRET = "dev-fake-webhook-secret"
+# Convenience for local manual testing; prefer checkout + fake webhook.
+ALLOW_LEGACY_ONE_SHOT_PAY = True
 
 # Browsable API only in local dev
 REST_FRAMEWORK = {

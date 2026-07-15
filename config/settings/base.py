@@ -100,6 +100,8 @@ SIMPLE_JWT = {
 PAYMENT_GATEWAY = "fake"
 # Required when set for POST /api/v1/payments/fake/webhook/
 FAKE_PAYMENT_WEBHOOK_SECRET = ""
+# Deprecated one-shot POST /orders/{id}/pay/ (create+succeed). Prefer payments/ + webhook.
+ALLOW_LEGACY_ONE_SHOT_PAY = False
 
 # WeChat Pay H5 (placeholder — leave empty until production keys exist)
 WECHAT_PAY_APP_ID = ""

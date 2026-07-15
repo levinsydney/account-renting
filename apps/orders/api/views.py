@@ -1,5 +1,8 @@
 """Order HTTP adapters."""
 
+import logging
+
+from django.conf import settings
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -15,6 +18,8 @@ from apps.orders.services.complete import complete_order_if_due
 from apps.orders.services.confirm_login import OrderConfirmLoginError, confirm_login
 from apps.orders.services.place import OrderValidationError, place_order
 from apps.payments.services.legacy_pay import OrderPayError, simulate_pay
+
+logger = logging.getLogger(__name__)
 
 
 class OrderListCreateView(APIView):
@@ -76,11 +81,24 @@ class OrderCancelView(APIView):
 
 
 class OrderPayView(APIView):
-    """Simulated pay — no payment provider."""
+    """Deprecated one-shot pay (create Fake payment + succeed).
+
+    Disabled unless ALLOW_LEGACY_ONE_SHOT_PAY is True.
+    Prefer POST /orders/{id}/payments/ then POST /payments/fake/webhook/.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request: Request, pk: int) -> Response:
+        if not getattr(settings, "ALLOW_LEGACY_ONE_SHOT_PAY", False):
+            raise NotFound(
+                "Legacy one-shot pay is disabled. "
+                "Use POST /api/v1/orders/{id}/payments/ then fake webhook."
+            )
+        logger.warning(
+            "Deprecated one-shot pay used for order_id=%s; migrate to payments/ + webhook",
+            pk,
+        )
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
