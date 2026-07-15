@@ -59,6 +59,20 @@ curl -s http://127.0.0.1:8000/api/v1/me/ \
   -H 'Authorization: Bearer <access>'
 ```
 
+### Catalog seed
+
+```bash
+python manage.py loaddata delta_force
+# Seeds Game 三角洲行动 (slug=delta_force), ServiceType account_rental,
+# and one active Offering. Manager can edit further in /admin/.
+```
+
+| Method | Path |
+|--------|------|
+| GET | `/api/v1/games/` — active games |
+| GET | `/api/v1/service-types/` — active service types |
+| GET | `/api/v1/offerings/` — active offerings (game + service nested) |
+
 ## Tests
 
 ```bash

@@ -10,4 +10,5 @@ from common.views import HealthView
 urlpatterns = [
     path("health/", HealthView.as_view(), name="api-health"),
     path("", include("apps.users.api.urls")),
+    path("", include("apps.catalog.api.urls")),
 ]
