@@ -84,6 +84,17 @@ python manage.py loaddata delta_force
 
 Manager **approve/reject** in Django Admin (actions on Listings).
 
+### Orders
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/v1/orders/` | Auth: `{ "listing_id" }` → `pending`; snapshots rent/deposit/days |
+| GET | `/api/v1/orders/mine/?role=buyer\|seller` | Auth: own orders (`role` optional) |
+| GET | `/api/v1/orders/<id>/` | Auth: buyer or seller only |
+| POST | `/api/v1/orders/<id>/cancel/` | Auth: **buyer** only, while `pending` |
+
+Cannot order your own listing; listing must be `active`. Multiple pendings per listing OK.
+
 ## Tests
 
 ```bash
