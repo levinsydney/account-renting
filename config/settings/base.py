@@ -96,7 +96,22 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
 
-# Phase B: payment provider — "fake" default; wechat/alipay later (ticket 07)
+# Phase B: payment provider — "fake" | "wechat" | "alipay"
 PAYMENT_GATEWAY = "fake"
-# Required when DEBUG=False for POST /api/v1/payments/fake/webhook/
+# Required when set for POST /api/v1/payments/fake/webhook/
 FAKE_PAYMENT_WEBHOOK_SECRET = ""
+
+# WeChat Pay H5 (placeholder — leave empty until production keys exist)
+WECHAT_PAY_APP_ID = ""
+WECHAT_PAY_MCH_ID = ""
+WECHAT_PAY_API_KEY = ""
+WECHAT_PAY_CERT_PATH = ""
+WECHAT_PAY_KEY_PATH = ""
+WECHAT_PAY_NOTIFY_URL = ""  # e.g. https://api.example.com/api/v1/payments/wechat/notify/
+
+# Alipay H5 (placeholder)
+ALIPAY_APP_ID = ""
+ALIPAY_APP_PRIVATE_KEY = ""
+ALIPAY_PUBLIC_KEY = ""
+ALIPAY_NOTIFY_URL = ""  # e.g. https://api.example.com/api/v1/payments/alipay/notify/
+

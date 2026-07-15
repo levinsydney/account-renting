@@ -6,11 +6,15 @@ from functools import lru_cache
 
 from django.conf import settings
 
+from apps.payments.gateways.alipay import AlipayGateway
 from apps.payments.gateways.base import PaymentGateway, PaymentGatewayError
 from apps.payments.gateways.fake import FakePaymentGateway
+from apps.payments.gateways.wechat import WeChatPayGateway
 
 _KNOWN = {
     "fake": FakePaymentGateway,
+    "wechat": WeChatPayGateway,
+    "alipay": AlipayGateway,
 }
 
 

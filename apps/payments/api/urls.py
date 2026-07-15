@@ -3,9 +3,11 @@
 from django.urls import path
 
 from apps.payments.api.views import (
+    AlipayNotifyView,
     FakePaymentWebhookView,
     OrderPaymentCreateView,
     PaymentDetailView,
+    WeChatPayNotifyView,
 )
 
 urlpatterns = [
@@ -19,5 +21,15 @@ urlpatterns = [
         "payments/fake/webhook/",
         FakePaymentWebhookView.as_view(),
         name="payment-fake-webhook",
+    ),
+    path(
+        "payments/wechat/notify/",
+        WeChatPayNotifyView.as_view(),
+        name="payment-wechat-notify",
+    ),
+    path(
+        "payments/alipay/notify/",
+        AlipayNotifyView.as_view(),
+        name="payment-alipay-notify",
     ),
 ]

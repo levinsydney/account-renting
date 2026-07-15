@@ -13,6 +13,8 @@ from apps.orders.selectors import order_for_participant
 from apps.payments.api.serializers import FakeWebhookSerializer, PaymentSerializer
 from apps.payments.models import Payment
 from apps.payments.services.checkout import PaymentCheckoutError, create_order_payment
+from apps.payments.gateways.alipay import alipay_is_configured
+from apps.payments.gateways.wechat import wechat_is_configured
 from apps.payments.services.settle import (
     PaymentSettleError,
     mark_payment_succeeded,
@@ -90,3 +92,51 @@ class FakePaymentWebhookView(APIView):
             raise ValidationError({"detail": [exc.message]}) from exc
 
         return Response(PaymentSerializer(payment).data)
+
+
+class WeChatPayNotifyView(APIView):
+    """WeChat Pay notify stub — not configured until live adapter exists."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def post(self, request: Request) -> Response:
+        if not wechat_is_configured():
+            return Response(
+                {
+                    "code": "NOT_CONFIGURED",
+                    "message": "WeChat Pay credentials are not set; notify ignored.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(
+            {
+                "code": "NOT_IMPLEMENTED",
+                "message": "WeChat Pay notify handler is a placeholder.",
+            },
+            status=status.HTTP_501_NOT_IMPLEMENTED,
+        )
+
+
+class AlipayNotifyView(APIView):
+    """Alipay notify stub — not configured until live adapter exists."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    def post(self, request: Request) -> Response:
+        if not alipay_is_configured():
+            return Response(
+                {
+                    "code": "NOT_CONFIGURED",
+                    "message": "Alipay credentials are not set; notify ignored.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(
+            {
+                "code": "NOT_IMPLEMENTED",
+                "message": "Alipay notify handler is a placeholder.",
+            },
+            status=status.HTTP_501_NOT_IMPLEMENTED,
+        )

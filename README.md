@@ -133,8 +133,17 @@ pytest
 
 ### Payments (Phase B)
 
-- Setting: `PAYMENT_GATEWAY=fake` (default). No live WeChat/Alipay until configured.
-- Gateway port: `apps.payments.gateways` — `get_payment_gateway()`, `FakePaymentGateway`.
+- Setting: `PAYMENT_GATEWAY=fake` (default). Also accepts `wechat` / `alipay` (placeholders).
+- Gateway port: `apps.payments.gateways` — `get_payment_gateway()`, Fake / WeChat / Alipay adapters.
+
+**Production later (env / settings):**
+
+| Provider | Settings |
+|----------|----------|
+| WeChat | `WECHAT_PAY_APP_ID`, `WECHAT_PAY_MCH_ID`, `WECHAT_PAY_API_KEY`, cert paths, `WECHAT_PAY_NOTIFY_URL` → `/api/v1/payments/wechat/notify/` |
+| Alipay | `ALIPAY_APP_ID`, `ALIPAY_APP_PRIVATE_KEY`, `ALIPAY_PUBLIC_KEY`, `ALIPAY_NOTIFY_URL` → `/api/v1/payments/alipay/notify/` |
+
+Until those are set, WeChat/Alipay raise **not configured**; notify endpoints return **503**. Keep `PAYMENT_GATEWAY=fake` for local/private beta.
 
 | Method | Path | Notes |
 |--------|------|--------|
