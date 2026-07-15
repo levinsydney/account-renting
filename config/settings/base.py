@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "apps.catalog.apps.CatalogConfig",
     "apps.listings.apps.ListingsConfig",
     "apps.orders.apps.OrdersConfig",
+    "apps.payments.apps.PaymentsConfig",
     "apps.dashboard.apps.DashboardConfig",
 ]
 
@@ -94,3 +95,6 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# Phase B: payment provider — "fake" default; wechat/alipay later (ticket 07)
+PAYMENT_GATEWAY = "fake"

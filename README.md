@@ -119,12 +119,19 @@ pytest
 | Package | Role |
 |---------|------|
 | `config/` | Settings, root URLs, WSGI/ASGI |
-| `apps/users` | Register, JWT login, `/me/` |
+| `apps/users` | Register, JWT login, `/me/`, personal summary |
 | `apps/catalog` | Games, service types, offerings |
 | `apps/listings` | Listings |
 | `apps/orders` | Orders / rental flow |
+| `apps/payments` | Payment gateways (Fake default; WeChat/Alipay later) |
 | `apps/dashboard` | Manager system monitor (later) |
 | `common/` | Shared HTTP helpers |
+
+### Payments (Phase B)
+
+- Setting: `PAYMENT_GATEWAY=fake` (default). No live WeChat/Alipay until configured.
+- Gateway port: `apps.payments.gateways` — `get_payment_gateway()`, `FakePaymentGateway`.
+- Checkout API / webhooks: later Phase B tickets.
 
 Settings modules: `config.settings.local` (dev), `config.settings.test` (pytest).
 
