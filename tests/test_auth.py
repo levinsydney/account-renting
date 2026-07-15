@@ -82,6 +82,27 @@ def test_me_with_jwt_access_token(api_client: APIClient) -> None:
 
 
 @pytest.mark.django_db
+def test_register_rejects_duplicate_username(api_client: APIClient) -> None:
+    User.objects.create_user(username="taken", password="secure-pass-123")
+    response = api_client.post(
+        reverse("auth-register"),
+        {"username": "taken", "password": "secure-pass-123"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_register_rejects_too_short_password(api_client: APIClient) -> None:
+    response = api_client.post(
+        reverse("auth-register"),
+        {"username": "shortpass", "password": "x"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
 def test_manager_staff_user_can_exist_for_admin() -> None:
     """Manager Phase A = staff/superuser for Django Admin."""
     manager = User.objects.create_superuser(

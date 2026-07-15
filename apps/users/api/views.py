@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.users.api.serializers import RegisterSerializer, UserSerializer
-from apps.users.services.registration import register_user
+from apps.users.services.registration import UsernameTakenError, register_user
 
 
 class RegisterView(APIView):
@@ -16,10 +16,16 @@ class RegisterView(APIView):
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = register_user(
-            username=serializer.validated_data["username"],
-            password=serializer.validated_data["password"],
-        )
+        try:
+            user = register_user(
+                username=serializer.validated_data["username"],
+                password=serializer.validated_data["password"],
+            )
+        except UsernameTakenError as exc:
+            return Response(
+                {"username": [str(exc)]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
