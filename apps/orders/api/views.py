@@ -11,6 +11,7 @@ from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
 from apps.orders.services.cancel import OrderCancelError, cancel_pending_order
+from apps.orders.services.pay import OrderPayError, simulate_pay
 from apps.orders.services.place import OrderValidationError, place_order
 
 
@@ -64,6 +65,24 @@ class OrderCancelView(APIView):
         try:
             order = cancel_pending_order(order=order, actor=request.user)
         except OrderCancelError as exc:
+            if exc.forbidden:
+                raise PermissionDenied(exc.message) from exc
+            raise ValidationError({"detail": exc.message}) from exc
+        return Response(OrderSerializer(order).data)
+
+
+class OrderPayView(APIView):
+    """Simulated pay — no payment provider."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        order = order_for_participant(request.user, pk)
+        if order is None:
+            raise NotFound()
+        try:
+            order = simulate_pay(order=order, actor=request.user)
+        except OrderPayError as exc:
             if exc.forbidden:
                 raise PermissionDenied(exc.message) from exc
             raise ValidationError({"detail": exc.message}) from exc

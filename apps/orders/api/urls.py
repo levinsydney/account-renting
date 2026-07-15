@@ -7,6 +7,7 @@ from apps.orders.api.views import (
     OrderDetailView,
     OrderListCreateView,
     OrderMineView,
+    OrderPayView,
 )
 
 urlpatterns = [
@@ -14,4 +15,5 @@ urlpatterns = [
     path("orders/mine/", OrderMineView.as_view(), name="order-mine"),
     path("orders/<int:pk>/", OrderDetailView.as_view(), name="order-detail"),
     path("orders/<int:pk>/cancel/", OrderCancelView.as_view(), name="order-cancel"),
+    path("orders/<int:pk>/pay/", OrderPayView.as_view(), name="order-pay"),
 ]

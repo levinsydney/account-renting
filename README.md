@@ -92,8 +92,9 @@ Manager **approve/reject** in Django Admin (actions on Listings).
 | GET | `/api/v1/orders/mine/?role=buyer\|seller` | Auth: own orders (`role` optional) |
 | GET | `/api/v1/orders/<id>/` | Auth: buyer or seller only |
 | POST | `/api/v1/orders/<id>/cancel/` | Auth: **buyer** only, while `pending` |
+| POST | `/api/v1/orders/<id>/pay/` | Auth: **buyer** sim-pay → `paid`; listing `rented`; sibling pendings cancelled; `ends_at = paid_at + rental_days` (24h×days) |
 
-Cannot order your own listing; listing must be `active`. Multiple pendings per listing OK.
+Cannot order your own listing; listing must be `active`. Multiple pendings per listing OK until first pay wins. **No real payment gateway** — pay is simulated.
 
 ## Tests
 
