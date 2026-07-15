@@ -17,8 +17,10 @@ def test_health_endpoint_returns_ok() -> None:
 
 def test_django_checks_pass() -> None:
     """Project configuration is loadable (django check equivalent)."""
-    from django.core.management import call_command
     from io import StringIO
 
-    out = StringIO()
-    call_command("check", stdout=out)
+    from django.core.management import call_command
+
+    err = StringIO()
+    call_command("check", stdout=StringIO(), stderr=err)
+    assert err.getvalue() == ""
