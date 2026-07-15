@@ -11,6 +11,7 @@ from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
 from apps.orders.services.cancel import OrderCancelError, cancel_pending_order
+from apps.orders.services.confirm_login import OrderConfirmLoginError, confirm_login
 from apps.orders.services.pay import OrderPayError, simulate_pay
 from apps.orders.services.place import OrderValidationError, place_order
 
@@ -86,4 +87,23 @@ class OrderPayView(APIView):
             if exc.forbidden:
                 raise PermissionDenied(exc.message) from exc
             raise ValidationError({"detail": exc.message}) from exc
+        return Response(OrderSerializer(order).data)
+
+
+class OrderConfirmLoginView(APIView):
+    """Buyer or seller confirms login after paid; both required for active."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        # Participant-only; strangers get 404 via selector
+        order = order_for_participant(request.user, pk)
+        if order is None:
+            raise NotFound()
+        try:
+            order = confirm_login(order=order, actor=request.user)
+        except OrderConfirmLoginError as exc:
+            if exc.forbidden:
+                raise PermissionDenied(exc.message) from exc
+            raise ValidationError({"detail": [exc.message]}) from exc
         return Response(OrderSerializer(order).data)
