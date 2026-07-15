@@ -7,6 +7,7 @@ from django.contrib.auth.models import AbstractBaseUser
 
 from apps.listings.models import Listing
 from apps.orders.models import Order
+from apps.users.services.wallet import get_or_create_profile
 
 _OPEN_ORDER_STATUSES = (
     Order.Status.PENDING,
@@ -20,7 +21,7 @@ class PersonalSummary:
     active_listings_count: int
     open_orders_as_buyer: int
     open_orders_as_seller: int
-    balance: Decimal  # Phase A placeholder always 0
+    balance: Decimal  # UserProfile.balance (seller wallet)
 
 
 def get_personal_summary(*, user: AbstractBaseUser) -> PersonalSummary:
@@ -37,5 +38,5 @@ def get_personal_summary(*, user: AbstractBaseUser) -> PersonalSummary:
             seller=user,
             status__in=_OPEN_ORDER_STATUSES,
         ).count(),
-        balance=Decimal("0.00"),
+        balance=get_or_create_profile(user=user).balance,
     )
