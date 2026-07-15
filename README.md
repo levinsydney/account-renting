@@ -23,7 +23,41 @@ python manage.py runserver
 
 - API base: http://127.0.0.1:8000/api/v1/
 - Health: http://127.0.0.1:8000/api/v1/health/
-- Admin: http://127.0.0.1:8000/admin/ (create a superuser when you need it)
+- Admin: http://127.0.0.1:8000/admin/
+
+### Auth (Phase A Learning MVP)
+
+**Choice:** username + password, **JWT** access/refresh (`djangorestframework-simplejwt`).  
+No WeChat/SMS login yet (Phase B+).
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/v1/auth/register/` | `{ "username", "password" }` → user JSON |
+| POST | `/api/v1/auth/token/` | `{ "username", "password" }` → `{ "access", "refresh" }` |
+| POST | `/api/v1/auth/token/refresh/` | `{ "refresh" }` → new access |
+| GET | `/api/v1/me/` | Header `Authorization: Bearer <access>` |
+
+**Manager (Django Admin):**
+
+```bash
+python manage.py createsuperuser
+# open /admin/ — staff/superuser = Manager for Phase A
+```
+
+Example:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/register/ \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"secure-pass-123"}'
+
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"alice","password":"secure-pass-123"}'
+# use access token:
+curl -s http://127.0.0.1:8000/api/v1/me/ \
+  -H 'Authorization: Bearer <access>'
+```
 
 ## Tests
 
@@ -37,7 +71,7 @@ pytest
 | Package | Role |
 |---------|------|
 | `config/` | Settings, root URLs, WSGI/ASGI |
-| `apps/users` | Auth / user (later tickets) |
+| `apps/users` | Register, JWT login, `/me/` |
 | `apps/catalog` | Games, service types, offerings |
 | `apps/listings` | Listings |
 | `apps/orders` | Orders / rental flow |

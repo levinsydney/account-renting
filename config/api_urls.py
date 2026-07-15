@@ -3,10 +3,11 @@
 Domain apps mount their routes here as tickets land.
 """
 
-from django.urls import path
+from django.urls import include, path
 
 from common.views import HealthView
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="api-health"),
+    path("", include("apps.users.api.urls")),
 ]
