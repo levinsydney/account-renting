@@ -93,6 +93,46 @@ def test_register_rejects_duplicate_username(api_client: APIClient) -> None:
 
 
 @pytest.mark.django_db
+def test_duplicate_username_error_is_fielded_under_username(api_client: APIClient) -> None:
+    # Normal path: RegisterSerializer.validate_username catches the duplicate and
+    # fields it under "username". Pins the duplicate-username error body shape.
+    User.objects.create_user(username="taken", password="secure-pass-123")
+    response = api_client.post(
+        reverse("auth-register"),
+        {"username": "taken", "password": "secure-pass-123"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert "username" in body
+    assert body["username"] == ["A user with that username already exists."]
+
+
+@pytest.mark.django_db
+def test_register_username_race_error_is_fielded_under_username(
+    api_client: APIClient, monkeypatch
+) -> None:
+    # Race path: the serializer's exists() check passes for a fresh username, but the
+    # insert hits IntegrityError, so the service's UsernameTakenError flows through the
+    # DomainError handler. Pins that this rare path also fields the error under "username".
+    from django.db import IntegrityError
+
+    def _raise_integrity(*args, **kwargs):
+        raise IntegrityError("simulated race")
+
+    monkeypatch.setattr(User.objects, "create_user", _raise_integrity)
+    response = api_client.post(
+        reverse("auth-register"),
+        {"username": "raced", "password": "secure-pass-123"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert "username" in body
+    assert body["username"] == ["A user with that username already exists."]
+
+
+@pytest.mark.django_db
 def test_register_rejects_too_short_password(api_client: APIClient) -> None:
     response = api_client.post(
         reverse("auth-register"),

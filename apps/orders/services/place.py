@@ -5,13 +5,11 @@ from django.db import transaction
 
 from apps.listings.models import Listing
 from apps.orders.models import Order
+from common.errors import DomainError
 
 
-class OrderValidationError(Exception):
-    def __init__(self, message: str, *, field: str | None = None) -> None:
-        self.message = message
-        self.field = field
-        super().__init__(message)
+class OrderValidationError(DomainError):
+    pass
 
 
 @transaction.atomic

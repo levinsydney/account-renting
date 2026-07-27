@@ -1,0 +1,137 @@
+# Account Renting
+
+Domain language for a game-account rental marketplace. Glossary only — not a PRD or tech stack list.
+
+## Language
+
+### Delivery phases
+
+**Learning MVP (Phase A)**:
+The first shippable product: prove the rental shape with simulated money and a thin end-to-end flow. No real payment rails required.
+_Avoid_: Phase 1 (overloaded with prior docs), production beta
+
+**Private beta (Phase B)**:
+Money-first private beta: real payment **rails shape** (gateway abstraction, payment records, webhooks, refunds) with **stub/fake adapters** until WeChat/Alipay production keys exist. After a successful charge, **money-out needs Manager approval**. Built on Phase A rental lifecycle.
+_Avoid_: Calling this “MVP”; shipping chat/CS/QR/WebSocket as Phase B scope
+
+### People
+
+**User**:
+A logged-in person on the platform. One User may act as Seller and as Buyer on different orders. Phase A does not model Guest as a separate product role (browse rules TBD).
+_Avoid_: Account (ambiguous with game account), Customer
+
+**Seller**:
+A User who publishes a Listing for a game account they control and who acknowledges a rental Order.
+_Avoid_: Owner, landlord
+
+**Buyer**:
+A User who places and pays for a rental Order on someone else’s Listing.
+_Avoid_: Renter, tenant (unless we later need legal language)
+
+**Manager**:
+A staff User who operates the platform in Phase A via Django Admin (fix stuck state, approve listings if required). Not a separate CS role.
+_Avoid_: Admin (overload with Django Admin the tool), CS, customer service
+
+**CS (out of Phase A)**:
+A future role that mediates login and disputes between Buyer and Seller. Not in Phase A.
+_Avoid_: Treating Manager and CS as the same long-term (they may split in Phase B+)
+
+### Core rental ideas
+
+**Game**:
+A playable title the platform can offer services for (e.g. 三角洲行动). Stored as **data** (rows), not a new code project per game.
+_Avoid_: Hardcoding a single game name only in the frontend
+
+**Service type**:
+A kind of marketplace offering (e.g. **account rental**, later maybe companion/陪玩 or account trading). Stored as **data**. Different service types may need **different Order behavior** in code later.
+_Avoid_: Service (alone — ambiguous), “battery” as a domain word; use **service type**
+
+**Game–service offering** (junction):
+Which service types are available for which games (many-to-many). Example: 三角洲行动 × account rental. A Listing is always for **one** offering (one game + one service type). Phase A: Manager **CRUD in Django Admin** (create/update/disable games, service types, and which pairs are offered).
+_Avoid_: Assuming every new service type works with zero new code; schema builder UI in Phase A
+
+**Offering configuration (Phase A)**:
+Minimal: offering exists and is active or not; optional display name/notes. No dynamic per-game attribute schema in Phase A.
+_Avoid_: Putting all config only in settings.py; full pricing/attribute engines in Phase A
+
+**Listing fields (Phase A)**:
+**Fixed common fields only**: title, description, rent, deposit, rental_days, plus FK to one Game–service offering (and Seller). No dynamic `attributes` schema engine in Phase A.
+_Avoid_: Listing attributes / jsonschema-driven forms (later phase)
+
+**Personal API (Phase A)**:
+Read-oriented REST for the **logged-in User’s own** home (“我的”): counts of their listings/orders, etc. Path language uses **personal** / **me**, not “dashboard.”
+_Avoid_: Calling the user home panel a “dashboard”
+
+**Dashboard API (Phase A)**:
+**Manager-only** read APIs (or Admin views) for **system monitoring** — e.g. pending listings, open orders counts. Not for ordinary Users.
+_Avoid_: Putting buyer/seller “我的” under `/dashboard/`; real-time WebSocket (poll/refresh only)
+
+**Listing**:
+A Seller-published offer under one **Game–service offering**, with price-related fields the platform displays.
+_Avoid_: Product, post, ad
+
+**Listing status (Phase A)**:
+- **pending_review**: Seller has submitted; not orderable until a Manager approves.
+- **active**: Manager-approved; Buyers may place an Order.
+- **rented**: At least one Order on this Listing is **paid** or **active** (account is taken). Phase A: multiple **pending** Orders allowed; **first simulated pay wins**; other pendings on that Listing are **auto-cancelled**.
+- **rejected** / **archived** (optional thin): Manager rejects, or Seller/Manager takes it off market.
+_Avoid_: Full prior-PRD status soup in Phase A unless we explicitly add statuses later
+
+**Order**:
+A Buyer’s rental of one Listing through a lifecycle. One Order refers to one Listing.
+_Avoid_: Booking, trade, transaction (transaction reserved for money movement later)
+
+**Order status (Phase A)**:
+- **pending**: Order placed; not yet paid (simulated).
+- **paid**: Simulated payment recorded; waiting for both parties to confirm login.
+- **active**: Both Buyer and Seller have confirmed login; rental is considered in progress.
+- **completed**: Rental finished when the rental timer ends (Phase A: auto-complete at `ends_at`).
+- **cancelled**: Buyer may cancel only while **pending** (unpaid). After **paid**, only Manager force-cancel in Admin for testing. Phase A changes status only — no refund engine.
+_Avoid_: login_pushed, login_pushed_stuck, asset_verification, disputed, refunded (later phases unless we promote them); free-cancel windows and forfeit matrices (Phase B+)
+
+**Rental duration**:
+Seller-set length of the rental in whole **days** on the Listing (copied onto the Order when placed). Phase A does not auto-calculate duration from game currency.
+_Avoid_: 哈夫币-based duration (later)
+
+**ends_at**:
+Timestamp when an Order should auto-complete. Phase A: set when the Order becomes **paid** as `paid_at + rental_days` (clock runs even if login confirm is late).
+_Avoid_: Starting the clock only at active (rejected for Phase A)
+
+**Rent**:
+The rental fee amount (¥) charged to the Buyer for the Order. In Phase A the **Seller types** rent (and deposit) when creating the Listing; the platform does not auto-calculate rent from game stats.
+_Avoid_: Price (alone — ambiguous with total), fee (ambiguous with platform fee), exchange-rate algorithm (out of Phase A)
+
+**Deposit**:
+An amount (¥) the Buyer is treated as putting down against misuse of the game account. In Phase A it is **displayed and included in the simulated pay total only** — no real hold, refund, forfeit, or manager disbursement.
+_Avoid_: Bond, escrow (Phase B language when rails exist), security deposit as a separate product type
+
+**Pay total (Phase A)**:
+Rent + Deposit. The single amount the simulated payment treats as “paid.”
+_Avoid_: Introducing handling fee or commission into Phase A totals
+
+**Simulated payment**:
+Recording that an Order is paid without calling WeChat/Alipay. No disbursement queue in Phase A.
+_Avoid_: Payment (unqualified — in Phase B this means real gateway payment)
+
+**Phase A happy path** (delivery scope, not a domain noun):
+Seller creates Listing → Listing becomes orderable → Buyer places Order → system records simulated paid for rent+deposit → Buyer and Seller each confirm login → Order completes. No in-app QR, no real payment rails, no chat, no deposit refund/forfeit engine.
+
+## Model conventions
+
+Technical naming and structural conventions for Django models. Enforced by system checks in `common/checks.py` — `manage.py check` fails on violation.
+
+### Naming
+
+- **Lifecycle field**: `status` (TextChoices inner class `Status`). Never `state`, `phase`, or `stage`. _(enforced by `common.E001`)_
+- **Temporal fields**: `_at` suffix (`paid_at`, `ends_at`, `succeeded_at`, `approved_at`, `executed_at`).
+- **Activation flag**: `is_active`.
+- **Timestamps**: inherit from `TimeStampedModel` (`common/models.py`). Never redefine `created_at`/`updated_at` on a model — inherit them.
+- **Constraint names**: `app_model_descriptor` (e.g., `payments_payment_unique_provider_external_id`, `catalog_offering_unique_game_service`).
+
+### Related fields
+
+- **`on_delete=PROTECT`** as the default; `CASCADE` only for true ownership (child is meaningless without parent, e.g., `UserProfile.user`).
+- **Always set `related_name`**; never rely on Django's default `_set`. _(enforced by `common.E010`)_
+- **`related_name` patterns**: singular for 1:1 (`profile`), plural for 1:N (`listings`, `orders`, `payments`), `_as_role` for disambiguation (`orders_as_buyer`, `orders_as_seller`).
+- Never use `related_name="+"` (disables reverse accessor) or `db_constraint=False` (drops DB-level FK constraint) without a documented reason.
+

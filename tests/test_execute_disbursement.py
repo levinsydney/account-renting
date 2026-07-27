@@ -75,7 +75,7 @@ def test_execute_seller_payout_credits_balance(api_client) -> None:
     )
     approve_and_execute_disbursement(disbursement=payout)
     payout.refresh_from_db()
-    assert payout.state == Disbursement.State.EXECUTED
+    assert payout.status == Disbursement.Status.EXECUTED
     assert payout.executed_at is not None
     assert get_or_create_profile(user=order.seller).balance == order.rent
 
@@ -93,7 +93,7 @@ def test_execute_deposit_refund_via_gateway(api_client) -> None:
     )
     approve_and_execute_disbursement(disbursement=refund)
     refund.refresh_from_db()
-    assert refund.state == Disbursement.State.EXECUTED
+    assert refund.status == Disbursement.Status.EXECUTED
     assert refund.external_refund_id.startswith("fake_rf_")
 
 
@@ -104,7 +104,7 @@ def test_execute_full_refund_after_force_cancel(api_client) -> None:
     full = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
     approve_and_execute_disbursement(disbursement=full)
     full.refresh_from_db()
-    assert full.state == Disbursement.State.EXECUTED
+    assert full.status == Disbursement.Status.EXECUTED
     assert full.amount == order.rent + order.deposit
 
 
@@ -121,7 +121,7 @@ def test_reject_pending_disbursement(api_client) -> None:
     )
     reject_disbursement(disbursement=payout, reason="dispute")
     payout.refresh_from_db()
-    assert payout.state == Disbursement.State.REJECTED
+    assert payout.status == Disbursement.Status.REJECTED
     assert payout.rejection_reason == "dispute"
     assert get_or_create_profile(user=order.seller).balance == Decimal("0.00")
 

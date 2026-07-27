@@ -40,7 +40,7 @@ def ensure_completion_disbursements(*, order: Order) -> list[Disbursement]:
                 "user_id": order.buyer_id,
                 "amount": order.deposit,
                 "currency": "CNY",
-                "state": Disbursement.State.PENDING_APPROVAL,
+                "status": Disbursement.Status.PENDING_APPROVAL,
                 "notes": "Deposit return after rental completed",
             },
         )
@@ -56,7 +56,7 @@ def ensure_completion_disbursements(*, order: Order) -> list[Disbursement]:
                 "user_id": order.seller_id,
                 "amount": order.rent,
                 "currency": "CNY",
-                "state": Disbursement.State.PENDING_APPROVAL,
+                "status": Disbursement.Status.PENDING_APPROVAL,
                 "notes": "Seller rent after rental completed",
             },
         )
@@ -92,7 +92,7 @@ def ensure_force_cancel_full_refund(*, order: Order) -> Disbursement | None:
             "user_id": order.buyer_id,
             "amount": amount,
             "currency": "CNY",
-            "state": Disbursement.State.PENDING_APPROVAL,
+            "status": Disbursement.Status.PENDING_APPROVAL,
             "notes": "Full refund after Manager force-cancel",
         },
     )

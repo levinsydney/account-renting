@@ -12,7 +12,7 @@ from apps.users.api.serializers import (
     UserSerializer,
 )
 from apps.users.services.personal_summary import get_personal_summary
-from apps.users.services.registration import UsernameTakenError, register_user
+from apps.users.services.registration import register_user
 
 
 class RegisterView(APIView):
@@ -21,16 +21,10 @@ class RegisterView(APIView):
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
-            user = register_user(
-                username=serializer.validated_data["username"],
-                password=serializer.validated_data["password"],
-            )
-        except UsernameTakenError as exc:
-            return Response(
-                {"username": [str(exc)]},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        user = register_user(
+            username=serializer.validated_data["username"],
+            password=serializer.validated_data["password"],
+        )
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 

@@ -4,7 +4,7 @@ import logging
 
 from django.conf import settings
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -13,11 +13,11 @@ from rest_framework.views import APIView
 from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
-from apps.orders.services.cancel import OrderCancelError, cancel_pending_order
+from apps.orders.services.cancel import cancel_pending_order
 from apps.orders.services.complete import complete_order_if_due
-from apps.orders.services.confirm_login import OrderConfirmLoginError, confirm_login
-from apps.orders.services.place import OrderValidationError, place_order
-from apps.payments.services.legacy_pay import OrderPayError, simulate_pay
+from apps.orders.services.confirm_login import confirm_login
+from apps.orders.services.place import place_order
+from apps.payments.services.legacy_pay import simulate_pay
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +33,7 @@ class OrderListCreateView(APIView):
             listing = Listing.objects.get(pk=listing_id)
         except Listing.DoesNotExist as exc:
             raise ValidationError({"listing_id": "Listing not found."}) from exc
-        try:
-            order = place_order(buyer=request.user, listing=listing)
-        except OrderValidationError as exc:
-            field = exc.field or "non_field_errors"
-            raise ValidationError({field: [exc.message]}) from exc
+        order = place_order(buyer=request.user, listing=listing)
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
 
@@ -71,12 +67,7 @@ class OrderCancelView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
-        try:
-            order = cancel_pending_order(order=order, actor=request.user)
-        except OrderCancelError as exc:
-            if exc.forbidden:
-                raise PermissionDenied(exc.message) from exc
-            raise ValidationError({"detail": exc.message}) from exc
+        order = cancel_pending_order(order=order, actor=request.user)
         return Response(OrderSerializer(order).data)
 
 
@@ -102,12 +93,7 @@ class OrderPayView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
-        try:
-            order = simulate_pay(order=order, actor=request.user)
-        except OrderPayError as exc:
-            if exc.forbidden:
-                raise PermissionDenied(exc.message) from exc
-            raise ValidationError({"detail": exc.message}) from exc
+        order = simulate_pay(order=order, actor=request.user)
         return Response(OrderSerializer(order).data)
 
 
@@ -121,10 +107,5 @@ class OrderConfirmLoginView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
-        try:
-            order = confirm_login(order=order, actor=request.user)
-        except OrderConfirmLoginError as exc:
-            if exc.forbidden:
-                raise PermissionDenied(exc.message) from exc
-            raise ValidationError({"detail": [exc.message]}) from exc
+        order = confirm_login(order=order, actor=request.user)
         return Response(OrderSerializer(order).data)

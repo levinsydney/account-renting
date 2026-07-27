@@ -8,13 +8,11 @@ from django.db import transaction
 from apps.orders.models import Order
 from apps.payments.gateways import CreatePaymentRequest, get_payment_gateway
 from apps.payments.models import Payment
+from common.errors import DomainError
 
 
-class PaymentCheckoutError(Exception):
-    def __init__(self, message: str, *, forbidden: bool = False) -> None:
-        self.message = message
-        self.forbidden = forbidden
-        super().__init__(message)
+class PaymentCheckoutError(DomainError):
+    pass
 
 
 @transaction.atomic

@@ -5,12 +5,11 @@ from django.utils import timezone
 
 from apps.orders.services.pay import OrderPayError, apply_successful_payment_to_order
 from apps.payments.models import Payment
+from common.errors import DomainError
 
 
-class PaymentSettleError(Exception):
-    def __init__(self, message: str) -> None:
-        self.message = message
-        super().__init__(message)
+class PaymentSettleError(DomainError):
+    pass
 
 
 @transaction.atomic
@@ -31,10 +30,10 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
 
     try:
         apply_successful_payment_to_order(order=payment.order)
-    except OrderPayError as exc:
+    except OrderPayError:
         payment.status = Payment.Status.FAILED
         payment.save(update_fields=["status", "updated_at"])
-        raise PaymentSettleError(exc.message) from exc
+        raise
 
     payment.status = Payment.Status.SUCCEEDED
     payment.succeeded_at = timezone.now()

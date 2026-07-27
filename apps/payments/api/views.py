@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -12,11 +12,10 @@ from apps.orders.models import Order
 from apps.orders.selectors import order_for_participant
 from apps.payments.api.serializers import FakeWebhookSerializer, PaymentSerializer
 from apps.payments.models import Payment
-from apps.payments.services.checkout import PaymentCheckoutError, create_order_payment
+from apps.payments.services.checkout import create_order_payment
 from apps.payments.gateways.alipay import alipay_is_configured
 from apps.payments.gateways.wechat import wechat_is_configured
 from apps.payments.services.settle import (
-    PaymentSettleError,
     mark_payment_succeeded,
     mark_payment_succeeded_by_external_id,
 )
@@ -31,12 +30,7 @@ class OrderPaymentCreateView(APIView):
         order = order_for_participant(request.user, order_id)
         if order is None:
             raise NotFound()
-        try:
-            payment = create_order_payment(order=order, buyer=request.user)
-        except PaymentCheckoutError as exc:
-            if exc.forbidden:
-                raise PermissionDenied(exc.message) from exc
-            raise ValidationError({"detail": [exc.message]}) from exc
+        payment = create_order_payment(order=order, buyer=request.user)
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
 
@@ -88,8 +82,6 @@ class FakePaymentWebhookView(APIView):
                 )
         except Payment.DoesNotExist as exc:
             raise NotFound("Payment not found.") from exc
-        except PaymentSettleError as exc:
-            raise ValidationError({"detail": [exc.message]}) from exc
 
         return Response(PaymentSerializer(payment).data)
 

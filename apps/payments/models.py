@@ -5,8 +5,10 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from common.models import TimeStampedModel
 
-class Payment(models.Model):
+
+class Payment(TimeStampedModel):
     class Status(models.TextChoices):
         CREATED = "created", "Created"
         SUCCEEDED = "succeeded", "Succeeded"
@@ -21,15 +23,13 @@ class Payment(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=8, default="CNY")
     status = models.CharField(
-        max_length=16,
+        max_length=32,
         choices=Status.choices,
         default=Status.CREATED,
         db_index=True,
     )
     external_id = models.CharField(max_length=128, blank=True, db_index=True)
     client_payload = models.JSONField(default=dict, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
     succeeded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -38,7 +38,7 @@ class Payment(models.Model):
             models.UniqueConstraint(
                 fields=["provider", "external_id"],
                 condition=~models.Q(external_id=""),
-                name="payments_unique_provider_external_id",
+                name="payments_payment_unique_provider_external_id",
             ),
         ]
 
@@ -50,7 +50,7 @@ class Payment(models.Model):
         return self.amount
 
 
-class Disbursement(models.Model):
+class Disbursement(TimeStampedModel):
     """Money-out intent; Manager must approve before execute (Phase B)."""
 
     class Type(models.TextChoices):
@@ -58,7 +58,7 @@ class Disbursement(models.Model):
         SELLER_PAYOUT = "seller_payout", "Seller payout"
         FULL_REFUND = "full_refund", "Full refund (rent + deposit)"
 
-    class State(models.TextChoices):
+    class Status(models.TextChoices):
         PENDING_APPROVAL = "pending_approval", "Pending approval"
         APPROVED = "approved", "Approved"
         EXECUTED = "executed", "Executed"
@@ -86,17 +86,15 @@ class Disbursement(models.Model):
     type = models.CharField(max_length=32, choices=Type.choices, db_index=True)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=8, default="CNY")
-    state = models.CharField(
+    status = models.CharField(
         max_length=32,
-        choices=State.choices,
-        default=State.PENDING_APPROVAL,
+        choices=Status.choices,
+        default=Status.PENDING_APPROVAL,
         db_index=True,
     )
     notes = models.CharField(max_length=255, blank=True)
     rejection_reason = models.CharField(max_length=255, blank=True)
     external_refund_id = models.CharField(max_length=128, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
     approved_at = models.DateTimeField(null=True, blank=True)
     executed_at = models.DateTimeField(null=True, blank=True)
 
@@ -113,8 +111,8 @@ class Disbursement(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=["state", "type"]),
+            models.Index(fields=["status", "type"]),
         ]
 
     def __str__(self) -> str:
-        return f"Disbursement #{self.pk} {self.type} {self.state} {self.amount}"
+        return f"Disbursement #{self.pk} {self.type} {self.status} {self.amount}"

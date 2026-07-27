@@ -12,7 +12,7 @@ from apps.catalog.models import Offering
 from apps.listings.api.serializers import ListingCreateSerializer, ListingSerializer
 from apps.listings.models import Listing
 from apps.listings.selectors import active_listings, listings_for_seller
-from apps.listings.services.create import ListingValidationError, create_listing
+from apps.listings.services.create import create_listing
 
 
 class ListingListCreateView(APIView):
@@ -37,19 +37,15 @@ class ListingListCreateView(APIView):
             )
         except Offering.DoesNotExist as exc:
             raise ValidationError({"offering_id": "Offering not found."}) from exc
-        try:
-            listing = create_listing(
-                seller=request.user,
-                offering=offering,
-                title=data["title"],
-                description=data.get("description", ""),
-                rent=data["rent"],
-                deposit=data["deposit"],
-                rental_days=data["rental_days"],
-            )
-        except ListingValidationError as exc:
-            field = exc.field or "non_field_errors"
-            raise ValidationError({field: [exc.message]}) from exc
+        listing = create_listing(
+            seller=request.user,
+            offering=offering,
+            title=data["title"],
+            description=data.get("description", ""),
+            rent=data["rent"],
+            deposit=data["deposit"],
+            rental_days=data["rental_days"],
+        )
         return Response(ListingSerializer(listing).data, status=status.HTTP_201_CREATED)
 
 

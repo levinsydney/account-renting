@@ -46,13 +46,13 @@ class DisbursementAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "type",
-        "state",
+        "status",
         "amount",
         "user",
         "order",
         "created_at",
     )
-    list_filter = ("state", "type")
+    list_filter = ("status", "type")
     search_fields = ("user__username", "order__id", "notes")
     readonly_fields = (
         "order",
@@ -61,7 +61,7 @@ class DisbursementAdmin(admin.ModelAdmin):
         "type",
         "amount",
         "currency",
-        "state",
+        "status",
         "notes",
         "rejection_reason",
         "external_refund_id",
@@ -70,7 +70,7 @@ class DisbursementAdmin(admin.ModelAdmin):
         "approved_at",
         "executed_at",
     )
-    ordering = ("state", "-created_at")
+    ordering = ("status", "-created_at")
     actions = ("approve_and_execute_selected", "reject_selected")
 
     @admin.action(description="Approve and execute selected disbursements")

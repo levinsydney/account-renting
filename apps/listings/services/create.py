@@ -8,15 +8,11 @@ from django.db import transaction
 from apps.catalog.models import Offering
 from apps.listings.constants import ACCOUNT_RENTAL_CODE
 from apps.listings.models import Listing
+from common.errors import DomainError
 
 
-class ListingValidationError(Exception):
+class ListingValidationError(DomainError):
     """Domain validation failure for listing create."""
-
-    def __init__(self, message: str, *, field: str | None = None) -> None:
-        self.message = message
-        self.field = field
-        super().__init__(message)
 
 
 def _validate_offering(offering: Offering) -> None:

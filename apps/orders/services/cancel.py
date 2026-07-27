@@ -4,13 +4,11 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
 from apps.orders.models import Order
+from common.errors import DomainError
 
 
-class OrderCancelError(Exception):
-    def __init__(self, message: str, *, forbidden: bool = False) -> None:
-        self.message = message
-        self.forbidden = forbidden
-        super().__init__(message)
+class OrderCancelError(DomainError):
+    pass
 
 
 @transaction.atomic

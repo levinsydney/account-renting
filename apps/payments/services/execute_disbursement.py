@@ -6,22 +6,21 @@ from django.utils import timezone
 from apps.payments.gateways import RefundRequest, get_payment_gateway
 from apps.payments.models import Disbursement, Payment
 from apps.users.services.wallet import credit_balance
+from common.errors import DomainError
 
 
-class DisbursementError(Exception):
-    def __init__(self, message: str) -> None:
-        self.message = message
-        super().__init__(message)
+class DisbursementError(DomainError):
+    pass
 
 
 @transaction.atomic
 def reject_disbursement(*, disbursement: Disbursement, reason: str = "") -> Disbursement:
     d = Disbursement.objects.select_for_update().get(pk=disbursement.pk)
-    if d.state != Disbursement.State.PENDING_APPROVAL:
+    if d.status != Disbursement.Status.PENDING_APPROVAL:
         raise DisbursementError("Only pending_approval disbursements can be rejected.")
-    d.state = Disbursement.State.REJECTED
+    d.status = Disbursement.Status.REJECTED
     d.rejection_reason = reason or "Rejected by manager"
-    d.save(update_fields=["state", "rejection_reason", "updated_at"])
+    d.save(update_fields=["status", "rejection_reason", "updated_at"])
     return d
 
 
@@ -33,22 +32,22 @@ def approve_and_execute_disbursement(*, disbursement: Disbursement) -> Disbursem
         .select_related("payment", "user", "order")
         .get(pk=disbursement.pk)
     )
-    if d.state == Disbursement.State.EXECUTED:
+    if d.status == Disbursement.Status.EXECUTED:
         return d
-    if d.state not in (
-        Disbursement.State.PENDING_APPROVAL,
-        Disbursement.State.APPROVED,
-        Disbursement.State.FAILED,
+    if d.status not in (
+        Disbursement.Status.PENDING_APPROVAL,
+        Disbursement.Status.APPROVED,
+        Disbursement.Status.FAILED,
     ):
         raise DisbursementError(
-            f"Cannot execute disbursement in state={d.state}."
+            f"Cannot execute disbursement in status={d.status}."
         )
 
     now = timezone.now()
-    if d.state == Disbursement.State.PENDING_APPROVAL:
-        d.state = Disbursement.State.APPROVED
+    if d.status == Disbursement.Status.PENDING_APPROVAL:
+        d.status = Disbursement.Status.APPROVED
         d.approved_at = now
-        d.save(update_fields=["state", "approved_at", "updated_at"])
+        d.save(update_fields=["status", "approved_at", "updated_at"])
 
     try:
         if d.type in (
@@ -61,14 +60,14 @@ def approve_and_execute_disbursement(*, disbursement: Disbursement) -> Disbursem
         else:
             raise DisbursementError(f"Unknown disbursement type={d.type}.")
     except Exception as exc:
-        d.state = Disbursement.State.FAILED
+        d.status = Disbursement.Status.FAILED
         d.notes = (d.notes + f" | execute error: {exc}")[:255]
-        d.save(update_fields=["state", "notes", "updated_at"])
+        d.save(update_fields=["status", "notes", "updated_at"])
         raise DisbursementError(str(exc)) from exc
 
-    d.state = Disbursement.State.EXECUTED
+    d.status = Disbursement.Status.EXECUTED
     d.executed_at = timezone.now()
-    d.save(update_fields=["state", "executed_at", "external_refund_id", "updated_at"])
+    d.save(update_fields=["status", "executed_at", "external_refund_id", "updated_at"])
     return d
 
 

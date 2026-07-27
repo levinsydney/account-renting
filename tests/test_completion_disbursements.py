@@ -69,13 +69,13 @@ def test_complete_creates_two_pending_disbursements(api_client) -> None:
     by_type = {d.type: d for d in rows}
     assert by_type[Disbursement.Type.DEPOSIT_REFUND].amount == order.deposit
     assert by_type[Disbursement.Type.DEPOSIT_REFUND].user_id == order.buyer_id
-    assert by_type[Disbursement.Type.DEPOSIT_REFUND].state == (
-        Disbursement.State.PENDING_APPROVAL
+    assert by_type[Disbursement.Type.DEPOSIT_REFUND].status == (
+        Disbursement.Status.PENDING_APPROVAL
     )
     assert by_type[Disbursement.Type.SELLER_PAYOUT].amount == order.rent
     assert by_type[Disbursement.Type.SELLER_PAYOUT].user_id == order.seller_id
-    assert by_type[Disbursement.Type.SELLER_PAYOUT].state == (
-        Disbursement.State.PENDING_APPROVAL
+    assert by_type[Disbursement.Type.SELLER_PAYOUT].status == (
+        Disbursement.Status.PENDING_APPROVAL
     )
 
 

@@ -5,8 +5,10 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from common.models import TimeStampedModel
 
-class UserProfile(models.Model):
+
+class UserProfile(TimeStampedModel):
     """1:1 extension of auth.User — keeps stock User for auth simplicity."""
 
     user = models.OneToOneField(
@@ -19,8 +21,6 @@ class UserProfile(models.Model):
         decimal_places=2,
         default=Decimal("0.00"),
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [

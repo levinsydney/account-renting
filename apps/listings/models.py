@@ -6,8 +6,10 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from common.models import TimeStampedModel
 
-class Listing(models.Model):
+
+class Listing(TimeStampedModel):
     class Status(models.TextChoices):
         PENDING_REVIEW = "pending_review", "Pending review"
         ACTIVE = "active", "Active"
@@ -44,8 +46,6 @@ class Listing(models.Model):
         default=Status.PENDING_REVIEW,
         db_index=True,
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-created_at"]

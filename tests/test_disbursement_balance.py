@@ -89,10 +89,10 @@ def test_disbursement_create_pending(order_with_payment) -> None:
         user=order.buyer,
         type=Disbursement.Type.DEPOSIT_REFUND,
         amount=order.deposit,
-        state=Disbursement.State.PENDING_APPROVAL,
+        status=Disbursement.Status.PENDING_APPROVAL,
     )
-    assert d.state == Disbursement.State.PENDING_APPROVAL
-    assert Disbursement.objects.filter(state=Disbursement.State.PENDING_APPROVAL).count() == 1
+    assert d.status == Disbursement.Status.PENDING_APPROVAL
+    assert Disbursement.objects.filter(status=Disbursement.Status.PENDING_APPROVAL).count() == 1
 
 
 @pytest.mark.django_db

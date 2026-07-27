@@ -19,6 +19,9 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework_simplejwt",
+    "drf_spectacular",
+    # Shared infrastructure (system checks, abstract model bases)
+    "common.apps.CommonConfig",
     # Domain apps (shells for Phase A; filled in later tickets)
     "apps.users.apps.UsersConfig",
     "apps.catalog.apps.CatalogConfig",
@@ -90,10 +93,20 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
+    "EXCEPTION_HANDLER": "common.exception_handler.domain_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+# OpenAPI schema generation (drf-spectacular) — served at /api/docs/, /api/redoc/, /api/schema/
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Account Renting API",
+    "DESCRIPTION": "Game-account rental marketplace (Phase A rental lifecycle + Phase B payment rails).",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 # Phase B: payment provider — "fake" | "wechat" | "alipay"

@@ -5,13 +5,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.orders.models import Order
+from common.errors import DomainError
 
 
-class OrderConfirmLoginError(Exception):
-    def __init__(self, message: str, *, forbidden: bool = False) -> None:
-        self.message = message
-        self.forbidden = forbidden
-        super().__init__(message)
+class OrderConfirmLoginError(DomainError):
+    pass
 
 
 @transaction.atomic

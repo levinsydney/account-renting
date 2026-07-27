@@ -61,7 +61,7 @@ def test_force_cancel_creates_full_refund(api_client) -> None:
     d = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
     assert d.amount == order.rent + order.deposit
     assert d.user_id == order.buyer_id
-    assert d.state == Disbursement.State.PENDING_APPROVAL
+    assert d.status == Disbursement.Status.PENDING_APPROVAL
     assert Listing.objects.get(pk=order.listing_id).status == Listing.Status.ACTIVE
 
 

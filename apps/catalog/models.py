@@ -2,15 +2,15 @@
 
 from django.db import models
 
+from common.models import TimeStampedModel
 
-class Game(models.Model):
+
+class Game(TimeStampedModel):
     """A playable title (e.g. 三角洲行动). Rows only — never a code package per game."""
 
     slug = models.SlugField(max_length=64, unique=True)
     name = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
@@ -19,14 +19,12 @@ class Game(models.Model):
         return self.name
 
 
-class ServiceType(models.Model):
+class ServiceType(TimeStampedModel):
     """Kind of marketplace offering (e.g. account_rental)."""
 
     code = models.SlugField(max_length=64, unique=True)
     name = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["code"]
@@ -35,7 +33,7 @@ class ServiceType(models.Model):
         return self.name
 
 
-class Offering(models.Model):
+class Offering(TimeStampedModel):
     """Game × ServiceType junction — which services a game exposes."""
 
     game = models.ForeignKey(Game, on_delete=models.PROTECT, related_name="offerings")
@@ -46,8 +44,6 @@ class Offering(models.Model):
     )
     is_active = models.BooleanField(default=True)
     notes = models.CharField(max_length=255, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [

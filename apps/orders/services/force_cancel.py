@@ -5,12 +5,11 @@ from django.db import transaction
 from apps.listings.models import Listing
 from apps.orders.models import Order
 from apps.payments.services.disbursements import ensure_force_cancel_full_refund
+from common.errors import DomainError
 
 
-class OrderForceCancelError(Exception):
-    def __init__(self, message: str) -> None:
-        self.message = message
-        super().__init__(message)
+class OrderForceCancelError(DomainError):
+    pass
 
 
 @transaction.atomic
