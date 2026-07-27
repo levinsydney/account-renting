@@ -50,13 +50,22 @@ _Avoid_: Service (alone — ambiguous), “battery” as a domain word; use **se
 Which service types are available for which games (many-to-many). Example: 三角洲行动 × account rental. A Listing is always for **one** offering (one game + one service type). Phase A: Manager **CRUD in Django Admin** (create/update/disable games, service types, and which pairs are offered).
 _Avoid_: Assuming every new service type works with zero new code; schema builder UI in Phase A
 
-**Offering configuration (Phase A)**:
-Minimal: offering exists and is active or not; optional display name/notes. No dynamic per-game attribute schema in Phase A.
-_Avoid_: Putting all config only in settings.py; full pricing/attribute engines in Phase A
+**Offering configuration**:
+Offering exists and is active or not; optional display name/notes. Attribute definitions (per-game and per-service-type) are configured via Django Admin — see **Attribute schema** below.
+_Avoid_: Putting all config only in settings.py; full pricing engines (Phase B+)
 
-**Listing fields (Phase A)**:
-**Fixed common fields only**: title, description, rent, deposit, rental_days, plus FK to one Game–service offering (and Seller). No dynamic `attributes` schema engine in Phase A.
-_Avoid_: Listing attributes / jsonschema-driven forms (later phase)
+**Listing fields**:
+title, description, rent, deposit, rental_days, `attributes` (JSONField, default `{}`), plus FK to one Game–service offering (and Seller).
+
+**Attribute schema**:
+Admin-defined attributes scoped to a **Game** or a **ServiceType**, stored as `AttributeDefinition` rows in the catalog. A Listing inherits definitions from both its game and its service type (the union). Values are stored on the Listing as an `attributes` JSONField (e.g., `{"skin": "Golden Camo"}`).
+- **Scope**: per-game (e.g., delta_force has "skin") or per-service-type (e.g., account_rental has "rental_terms"). Both scopes apply to a listing.
+- **Value types**: string, integer, decimal, boolean.
+- **Allowed values**: optional list on the definition — if non-empty, values must be in the list (enum-like); if empty, free-text.
+- **Required**: `is_required` flag on the definition — missing required attributes are rejected at listing create.
+- **Validation**: strict — unknown keys rejected, required enforced, type-checked, `allowed_values` enforced.
+- **Admin-configurable**: Manager CRUDs definitions via Django Admin — no code change needed for new games or service types.
+_Avoid_: jsonschema-driven dynamic form generation; per-listing custom field schemas (attributes are validated against Admin-defined definitions, not free-form)
 
 **Personal API (Phase A)**:
 Read-oriented REST for the **logged-in User’s own** home (“我的”): counts of their listings/orders, etc. Path language uses **personal** / **me**, not “dashboard.”
