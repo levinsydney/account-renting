@@ -45,7 +45,6 @@ class ListingListCreateView(APIView):
             rent=data["rent"],
             deposit=data["deposit"],
             rental_days=data["rental_days"],
-            attributes=data["attributes"],
         )
         return Response(ListingSerializer(listing).data, status=status.HTTP_201_CREATED)
 
