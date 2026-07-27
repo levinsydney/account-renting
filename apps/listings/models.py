@@ -40,6 +40,7 @@ class Listing(TimeStampedModel):
         validators=[MinValueValidator(Decimal("0.00"))],
     )
     rental_days = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    attributes = models.JSONField(default=dict, blank=True)
     status = models.CharField(
         max_length=32,
         choices=Status.choices,

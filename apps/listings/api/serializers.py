@@ -22,6 +22,7 @@ class ListingSerializer(serializers.ModelSerializer):
             "rent",
             "deposit",
             "rental_days",
+            "attributes",
             "status",
             "created_at",
             "updated_at",
@@ -36,3 +37,4 @@ class ListingCreateSerializer(serializers.Serializer):
     rent = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
     deposit = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.00"))
     rental_days = serializers.IntegerField(min_value=1)
+    attributes = serializers.JSONField(required=False, default=dict)

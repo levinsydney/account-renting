@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.catalog.models import Offering, ServiceType
+from apps.catalog.models import AttributeDefinition, Offering, ServiceType
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing, reject_listing
 
@@ -224,3 +224,139 @@ def test_reject_listing(api_client, seller, offering) -> None:
     api_client.force_authenticate(user=None)
     public = api_client.get(reverse("listing-list-create"))
     assert all(row["id"] != listing_id for row in public.json())
+
+
+# --- Attribute validation (issue 008) ---
+
+
+@pytest.mark.django_db
+def test_create_with_valid_attributes(api_client, seller, offering) -> None:
+    AttributeDefinition.objects.create(
+        scope=AttributeDefinition.Scope.GAME,
+        game=offering.game,
+        key="skin",
+        label="Skin",
+        value_type=AttributeDefinition.ValueType.STRING,
+        allowed_values=["Golden Camo", "Dark Matter"],
+    )
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={"skin": "Golden Camo"}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json()["attributes"] == {"skin": "Golden Camo"}
+
+
+@pytest.mark.django_db
+def test_create_rejects_unknown_attribute_key(api_client, seller, offering) -> None:
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={"foo": "bar"}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "attributes" in response.json()
+
+
+@pytest.mark.django_db
+def test_create_rejects_missing_required_attribute(api_client, seller, offering) -> None:
+    AttributeDefinition.objects.create(
+        scope=AttributeDefinition.Scope.GAME,
+        game=offering.game,
+        key="skin",
+        label="Skin",
+        value_type=AttributeDefinition.ValueType.STRING,
+        is_required=True,
+    )
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "attributes" in response.json()
+
+
+@pytest.mark.django_db
+def test_create_rejects_wrong_value_type(api_client, seller, offering) -> None:
+    AttributeDefinition.objects.create(
+        scope=AttributeDefinition.Scope.GAME,
+        game=offering.game,
+        key="skin",
+        label="Skin",
+        value_type=AttributeDefinition.ValueType.STRING,
+    )
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={"skin": 123}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "attributes" in response.json()
+
+
+@pytest.mark.django_db
+def test_create_rejects_value_not_in_allowed(api_client, seller, offering) -> None:
+    AttributeDefinition.objects.create(
+        scope=AttributeDefinition.Scope.GAME,
+        game=offering.game,
+        key="skin",
+        label="Skin",
+        value_type=AttributeDefinition.ValueType.STRING,
+        allowed_values=["Golden Camo", "Dark Matter"],
+    )
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={"skin": "Diamond"}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert "attributes" in response.json()
+
+
+@pytest.mark.django_db
+def test_create_with_empty_attributes_no_definitions(api_client, seller, offering) -> None:
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+
+
+@pytest.mark.django_db
+def test_create_without_attributes_field_defaults_empty(api_client, seller, offering) -> None:
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json()["attributes"] == {}
+
+
+@pytest.mark.django_db
+def test_service_type_scoped_attribute_validated(api_client, seller, offering) -> None:
+    AttributeDefinition.objects.create(
+        scope=AttributeDefinition.Scope.SERVICE_TYPE,
+        service_type=offering.service_type,
+        key="rental_terms",
+        label="Rental Terms",
+        value_type=AttributeDefinition.ValueType.STRING,
+        allowed_values=["standard", "premium"],
+    )
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        _listing_payload(offering.id, attributes={"rental_terms": "standard"}),
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
