@@ -153,3 +153,18 @@ python manage.py verify_catalog
 
 The Game flows through the system via the FK chain `Game → Offering → Listing → Order → Payment`. No code changes needed outside the catalog app — the new Game is immediately available for sellers to create Listings against (as long as the service type is `account_rental`, the only Phase A-allowed type).
 
+### Adding a new ServiceType
+
+Adding a new service type (e.g., companion/陪玩, account trading) is a **code change**, not a pure data operation — the `ACCOUNT_RENTAL_CODE` guard in `apps/listings/services/create.py` restricts listing creation to `account_rental` only (deliberate Phase A scope cut; the Listing model's rent/deposit/rental_days fields are rental-shaped).
+
+1. **Admin → Catalog → Service Types → Add** — create the ServiceType (name, code, `is_active=True`).
+2. **Create Offerings** — for each game that supports the new service type:
+   ```
+   python manage.py setup_game --slug "existing_game" --name "..." --service-types new_code
+   ```
+3. **Update the guard** — add the new service type code to the allow check in `apps/listings/services/create.py` (currently `ACCOUNT_RENTAL_CODE`). This is a code change + deploy — it forces a review of whether the Listing model and Order flow can handle the new service type's semantics.
+4. **Verify**:
+   ```
+   python manage.py verify_catalog
+   ```
+
