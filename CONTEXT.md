@@ -135,3 +135,21 @@ Technical naming and structural conventions for Django models. Enforced by syste
 - **`related_name` patterns**: singular for 1:1 (`profile`), plural for 1:N (`listings`, `orders`, `payments`), `_as_role` for disambiguation (`orders_as_buyer`, `orders_as_seller`).
 - Never use `related_name="+"` (disables reverse accessor) or `db_constraint=False` (drops DB-level FK constraint) without a documented reason.
 
+## Operational playbooks
+
+### Adding a new Game
+
+One command creates the Game row + Offering rows (idempotent — safe to re-run):
+
+```
+python manage.py setup_game --slug "game_slug" --name "Game Name" --service-types account_rental
+```
+
+Then verify the catalog is complete:
+
+```
+python manage.py verify_catalog
+```
+
+The Game flows through the system via the FK chain `Game → Offering → Listing → Order → Payment`. No code changes needed outside the catalog app — the new Game is immediately available for sellers to create Listings against (as long as the service type is `account_rental`, the only Phase A-allowed type).
+
