@@ -114,16 +114,23 @@ def test_inactive_offering_error_is_fielded_under_offering_id(
 
 
 @pytest.mark.django_db
-def test_create_rejects_non_rental_service(api_client, seller, offering) -> None:
+def test_create_accepts_non_rental_service(api_client, seller, offering) -> None:
+    # All active service types are listable — the is_active flag is the only gate
+    # (the old ACCOUNT_RENTAL_CODE guard was removed; Django batteries convention).
     other = ServiceType.objects.create(code="companion", name="Companion")
-    bad = Offering.objects.create(game=offering.game, service_type=other, is_active=True)
+    other_offering = Offering.objects.create(
+        game=offering.game, service_type=other, is_active=True
+    )
     _auth(api_client, seller)
     response = api_client.post(
         reverse("listing-list-create"),
-        _listing_payload(bad.id),
+        _listing_payload(other_offering.id),
         format="json",
     )
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.status_code == status.HTTP_201_CREATED
+    assert Listing.objects.filter(
+        seller=seller, offering=other_offering
+    ).exists()
 
 
 @pytest.mark.django_db

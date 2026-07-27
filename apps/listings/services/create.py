@@ -6,7 +6,6 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
 from apps.catalog.models import Offering
-from apps.listings.constants import ACCOUNT_RENTAL_CODE
 from apps.listings.models import Listing
 from common.errors import DomainError
 
@@ -18,11 +17,6 @@ class ListingValidationError(DomainError):
 def _validate_offering(offering: Offering) -> None:
     if not offering.is_active or not offering.game.is_active or not offering.service_type.is_active:
         raise ListingValidationError("Offering is not active.", field="offering_id")
-    if offering.service_type.code != ACCOUNT_RENTAL_CODE:
-        raise ListingValidationError(
-            "Phase A only allows account_rental offerings.",
-            field="offering_id",
-        )
 
 
 @transaction.atomic
