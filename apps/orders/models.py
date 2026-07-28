@@ -9,7 +9,7 @@ from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
-from common.models import LifecycleModel
+from common.models import LifecycleModel, TimeStampedModel
 
 
 class Order(LifecycleModel):
@@ -17,9 +17,20 @@ class Order(LifecycleModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         PAID = "paid", "Paid"
-        ACTIVE = "active", "Active"
+        LOGIN_PUSHED = "login_pushed", "Login pushed"
+        ASSET_VERIFICATION = "asset_verification", "Asset verification"
+        ACTIVE_RENTAL = "active_rental", "Active rental"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
+        REFUNDED = "refunded", "Refunded"
+
+    # Statuses that count as "post-payment active" for force-cancel eligibility
+    _FORCE_CANCELLABLE = (
+        Status.PAID,
+        Status.LOGIN_PUSHED,
+        Status.ASSET_VERIFICATION,
+        Status.ACTIVE_RENTAL,
+    )
 
     listing = models.ForeignKey(
         "listings.Listing",
@@ -75,11 +86,16 @@ class Order(LifecycleModel):
         default=Status.PENDING,
         db_index=True,
     )
-    # Filled in later tickets (pay / confirm / complete)
+    # Lifecycle timestamps
     paid_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
+    seller_acked_at = models.DateTimeField(null=True, blank=True)
     buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
     seller_confirmed_at = models.DateTimeField(null=True, blank=True)
+    asset_verification_started_at = models.DateTimeField(null=True, blank=True)
+    login_deadline_at = models.DateTimeField(null=True, blank=True)
+    force_cancel_reason = models.CharField(max_length=32, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -87,25 +103,29 @@ class Order(LifecycleModel):
     def __str__(self) -> str:
         return f"Order #{self.pk} ({self.status})"
 
+    # ── Transitions ─────────────────────────────────────────────────
+
     @transaction.atomic
     def mark_as_paid(self) -> "Order":
         """Transition pending order -> paid.
 
-        Idempotent if order is already paid, active, or completed.
+        Sets login_deadline_at = paid_at + 1h for seller ack timer.
+        Idempotent if order is already past payment.
         """
         from apps.orders.errors import OrderPayError
         from apps.orders.signals import order_paid
 
         order = Order.objects.select_for_update().get(pk=self.pk)
-        if order.status in (
-            Order.Status.PAID,
-            Order.Status.ACTIVE,
-            Order.Status.COMPLETED,
-        ):
-            self.refresh_from_db()
-            return self
-
         if order.status != Order.Status.PENDING:
+            if order.status in (
+                Order.Status.PAID,
+                Order.Status.LOGIN_PUSHED,
+                Order.Status.ASSET_VERIFICATION,
+                Order.Status.ACTIVE_RENTAL,
+                Order.Status.COMPLETED,
+            ):
+                self.refresh_from_db()
+                return self
             raise OrderPayError(f"Cannot mark order paid from status={order.status}.")
 
         from apps.listings.models import Listing
@@ -120,16 +140,53 @@ class Order(LifecycleModel):
         order.status = Order.Status.PAID
         order.paid_at = now
         order.ends_at = now + timedelta(days=order.rental_days)
-        order.save(update_fields=["status", "paid_at", "ends_at", "updated_at"])
+        order.login_deadline_at = now + timedelta(hours=1)
+        order.save(update_fields=["status", "paid_at", "ends_at", "login_deadline_at", "updated_at"])
 
         self.refresh_from_db()
         order_paid.send(sender=self.__class__, order=self)
         return self
 
     @transaction.atomic
-    def confirm_login(self, actor: AbstractBaseUser) -> "Order":
-        """Record actor's login confirm; set active when both parties have confirmed."""
+    def acknowledge_seller(self, actor: AbstractBaseUser) -> "Order":
+        """Seller acknowledges after buyer pays: paid -> login_pushed."""
         from apps.orders.errors import OrderConfirmLoginError
+        from apps.orders.signals import order_seller_acked
+
+        order = Order.objects.select_for_update().get(pk=self.pk)
+
+        if order.seller_id != actor.pk:
+            raise OrderConfirmLoginError(
+                "Only the seller can acknowledge this order.", forbidden=True
+            )
+
+        if order.status == Order.Status.LOGIN_PUSHED:
+            self.refresh_from_db()
+            return self
+
+        if order.status != Order.Status.PAID:
+            raise OrderConfirmLoginError(
+                "Seller can only acknowledge paid orders."
+            )
+
+        now = timezone.now()
+        order.status = Order.Status.LOGIN_PUSHED
+        order.seller_acked_at = now
+        order.save(update_fields=["status", "seller_acked_at", "updated_at"])
+        self.refresh_from_db()
+
+        order_seller_acked.send(sender=self.__class__, order=self)
+        return self
+
+    @transaction.atomic
+    def confirm_login(self, actor: AbstractBaseUser) -> "Order":
+        """Record actor's login confirm.
+
+        Entry: login_pushed. On dual confirm -> asset_verification.
+        Idempotent if already past login confirmation.
+        """
+        from apps.orders.errors import OrderConfirmLoginError
+        from apps.orders.signals import order_asset_verification_started
 
         order = Order.objects.select_for_update().get(pk=self.pk)
 
@@ -138,12 +195,14 @@ class Order(LifecycleModel):
         if not is_buyer and not is_seller:
             raise OrderConfirmLoginError("Not a participant on this order.", forbidden=True)
 
-        if order.status == Order.Status.ACTIVE:
+        if order.status in (Order.Status.ASSET_VERIFICATION, Order.Status.ACTIVE_RENTAL):
             self.refresh_from_db()
             return self
 
-        if order.status != Order.Status.PAID:
-            raise OrderConfirmLoginError("Login can only be confirmed on paid orders.")
+        if order.status != Order.Status.LOGIN_PUSHED:
+            raise OrderConfirmLoginError(
+                "Login can only be confirmed on login_pushed orders."
+            )
 
         now = timezone.now()
         update_fields = ["updated_at"]
@@ -158,20 +217,73 @@ class Order(LifecycleModel):
                 update_fields.append("seller_confirmed_at")
 
         if order.buyer_confirmed_at and order.seller_confirmed_at:
-            order.status = Order.Status.ACTIVE
-            update_fields.append("status")
+            order.status = Order.Status.ASSET_VERIFICATION
+            order.asset_verification_started_at = now
+            update_fields.extend(["status", "asset_verification_started_at"])
+            order.save(update_fields=update_fields)
+            self.refresh_from_db()
+            order_asset_verification_started.send(sender=self.__class__, order=self)
+            return self
 
         order.save(update_fields=update_fields)
         self.refresh_from_db()
         return self
 
     @transaction.atomic
+    def start_rental(self) -> "Order":
+        """asset_verification -> active_rental. System (timer) or Manager."""
+        from apps.orders.errors import OrderTransitionError
+
+        order = Order.objects.select_for_update().get(pk=self.pk)
+        if order.status == Order.Status.ACTIVE_RENTAL:
+            self.refresh_from_db()
+            return self
+
+        if order.status != Order.Status.ASSET_VERIFICATION:
+            raise OrderTransitionError(
+                f"Cannot start rental from status={order.status}."
+            )
+
+        order.status = Order.Status.ACTIVE_RENTAL
+        order.save(update_fields=["status", "updated_at"])
+        self.refresh_from_db()
+        return self
+
+    @transaction.atomic
+    def report_asset_mismatch(self, actor: AbstractBaseUser) -> "Order":
+        """Buyer reports account mismatch during verification.
+
+        asset_verification -> cancelled. Triggers full refund via
+        order_force_cancelled signal (same money path as Manager force-cancel).
+        """
+        from apps.orders.errors import OrderTransitionError
+        from apps.orders.signals import order_force_cancelled
+
+        order = Order.objects.select_for_update().get(pk=self.pk)
+
+        if order.buyer_id != actor.pk:
+            raise OrderTransitionError(
+                "Only the buyer can report an asset mismatch.", forbidden=True
+            )
+
+        if order.status != Order.Status.ASSET_VERIFICATION:
+            raise OrderTransitionError(
+                "Asset mismatch can only be reported during asset verification."
+            )
+
+        order.status = Order.Status.CANCELLED
+        order.save(update_fields=["status", "updated_at"])
+        self.refresh_from_db()
+        order_force_cancelled.send(sender=self.__class__, order=self)
+        return self
+
+    @transaction.atomic
     def complete(self) -> "Order":
-        """If paid/active and ends_at <= now, mark completed."""
+        """If paid/active_rental and ends_at <= now, mark completed."""
         from apps.orders.signals import order_completed
 
         order = Order.objects.select_for_update().get(pk=self.pk)
-        if order.status not in (Order.Status.PAID, Order.Status.ACTIVE):
+        if order.status not in (Order.Status.PAID, Order.Status.ACTIVE_RENTAL):
             self.refresh_from_db()
             return self
 
@@ -206,14 +318,14 @@ class Order(LifecycleModel):
 
     @transaction.atomic
     def force_cancel(self) -> "Order":
-        """Manager force-cancels paid or active order."""
+        """Manager force-cancels a post-payment order."""
         from apps.orders.errors import OrderForceCancelError
         from apps.orders.signals import order_force_cancelled
 
         order = Order.objects.select_for_update().get(pk=self.pk)
-        if order.status not in (Order.Status.PAID, Order.Status.ACTIVE):
+        if order.status not in self._FORCE_CANCELLABLE:
             raise OrderForceCancelError(
-                "Only paid or active orders can be force-cancelled."
+                f"Cannot force-cancel order in status={order.status}."
             )
 
         order.status = Order.Status.CANCELLED
@@ -223,3 +335,28 @@ class Order(LifecycleModel):
         return self
 
 
+def _qr_upload_path(instance: "LoginQrAsset", filename: str) -> str:
+    return f"login_qr/order_{instance.order_id}/{filename}"
+
+
+class LoginQrAsset(TimeStampedModel):
+    """Order-scoped QR code image uploaded by buyer for seller to scan."""
+
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.PROTECT,
+        related_name="login_qr_assets",
+    )
+    image = models.FileField(upload_to=_qr_upload_path)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="login_qr_uploads",
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"LoginQrAsset #{self.pk} (order={self.order_id}, active={self.is_active})"

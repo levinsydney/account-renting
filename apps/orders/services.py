@@ -54,7 +54,7 @@ def complete_expired_orders() -> int:
     """Bulk-complete all due paid/active orders. Returns count completed."""
     now = timezone.now()
     due: QuerySet[Order] = Order.objects.filter(
-        status__in=(Order.Status.PAID, Order.Status.ACTIVE),
+        status__in=(Order.Status.PAID, Order.Status.ACTIVE_RENTAL),
         ends_at__lte=now,
     ).select_for_update()
     count = 0

@@ -12,7 +12,9 @@ from apps.users.services.wallet import get_or_create_profile
 _OPEN_ORDER_STATUSES = (
     Order.Status.PENDING,
     Order.Status.PAID,
-    Order.Status.ACTIVE,
+    Order.Status.LOGIN_PUSHED,
+    Order.Status.ASSET_VERIFICATION,
+    Order.Status.ACTIVE_RENTAL,
 )
 
 

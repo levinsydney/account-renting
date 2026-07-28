@@ -21,3 +21,8 @@ class OrderCancelError(DomainError):
 
 class OrderForceCancelError(DomainError):
     pass
+
+
+class OrderTransitionError(DomainError):
+    """Raised when an Order lifecycle transition is invalid."""
+    pass

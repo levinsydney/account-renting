@@ -127,5 +127,9 @@ WECHAT_PAY_NOTIFY_URL = ""  # e.g. https://api.example.com/api/v1/payments/wecha
 ALIPAY_APP_ID = ""
 ALIPAY_APP_PRIVATE_KEY = ""
 ALIPAY_PUBLIC_KEY = ""
+
+# Media files (QR uploads, etc.)
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "/media/"
 ALIPAY_NOTIFY_URL = ""  # e.g. https://api.example.com/api/v1/payments/alipay/notify/
 

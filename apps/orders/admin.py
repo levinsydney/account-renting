@@ -39,15 +39,20 @@ class OrderAdmin(admin.ModelAdmin):
         "status",
         "paid_at",
         "ends_at",
+        "seller_acked_at",
         "buyer_confirmed_at",
         "seller_confirmed_at",
+        "asset_verification_started_at",
+        "login_deadline_at",
+        "force_cancel_reason",
+        "refunded_at",
         "created_at",
         "updated_at",
     )
     raw_id_fields = ("listing", "buyer", "seller")
     actions = ("force_cancel_selected",)
 
-    @admin.action(description="Force-cancel selected (paid/active) and free listing")
+    @admin.action(description="Force-cancel selected (post-payment) and free listing")
     def force_cancel_selected(
         self, request: HttpRequest, queryset: QuerySet[Order]
     ) -> None:

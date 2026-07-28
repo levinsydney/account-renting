@@ -83,25 +83,37 @@ def test_full_order_happy_path(active_listing, buyer1, seller) -> None:
     assert order.status == Order.Status.PAID
     assert order.paid_at is not None
     assert order.ends_at is not None
-    
+    assert order.login_deadline_at is not None
+
     # Reload listing to verify signal turned listing RENTED
     active_listing.refresh_from_db()
     assert active_listing.status == Listing.Status.RENTED
 
-    # 3. Confirm login (Buyer first)
+    # 3. Seller acknowledges → login_pushed
+    order.acknowledge_seller(actor=seller)
+    order.refresh_from_db()
+    assert order.status == Order.Status.LOGIN_PUSHED
+    assert order.seller_acked_at is not None
+
+    # 4. Confirm login (Buyer first)
     order.confirm_login(actor=buyer1)
     order.refresh_from_db()
     assert order.buyer_confirmed_at is not None
     assert order.seller_confirmed_at is None
-    assert order.status == Order.Status.PAID  # Not active until seller confirms
+    assert order.status == Order.Status.LOGIN_PUSHED  # Not asset_verification until seller confirms
 
-    # 4. Confirm login (Seller second)
+    # 5. Confirm login (Seller second) → asset_verification
     order.confirm_login(actor=seller)
     order.refresh_from_db()
     assert order.seller_confirmed_at is not None
-    assert order.status == Order.Status.ACTIVE
+    assert order.status == Order.Status.ASSET_VERIFICATION
 
-    # 5. Fast forward time beyond ends_at and complete expired orders
+    # 6. Start rental → active_rental
+    order.start_rental()
+    order.refresh_from_db()
+    assert order.status == Order.Status.ACTIVE_RENTAL
+
+    # 7. Fast forward time beyond ends_at and complete expired orders
     future_time = timezone.now() + timedelta(days=4)
     Order.objects.filter(pk=order.pk).update(ends_at=timezone.now() - timedelta(hours=1))
 
@@ -178,24 +190,31 @@ def test_login_confirmation_permission_and_state_guards(active_listing, buyer1, 
     order = place_order(buyer=buyer1, listing=active_listing)
 
     # Cannot confirm login on PENDING order
-    with pytest.raises(OrderConfirmLoginError, match="Login can only be confirmed on paid orders"):
+    with pytest.raises(OrderConfirmLoginError, match="Login can only be confirmed on login_pushed orders"):
         order.confirm_login(actor=buyer1)
 
     order.mark_as_paid()
+
+    # Cannot confirm login on PAID (before seller ack)
+    with pytest.raises(OrderConfirmLoginError, match="Login can only be confirmed on login_pushed orders"):
+        order.confirm_login(actor=buyer1)
+
+    # Seller acknowledges → login_pushed
+    order.acknowledge_seller(actor=seller)
 
     # Outsider cannot confirm login
     with pytest.raises(OrderConfirmLoginError, match="Not a participant on this order") as exc_info:
         order.confirm_login(actor=outsider)
     assert exc_info.value.forbidden is True
 
-    # Re-confirming after ACTIVE status is idempotent
+    # Re-confirming after ASSET_VERIFICATION status is idempotent
     order.confirm_login(actor=buyer1)
     order.confirm_login(actor=seller)
-    assert order.status == Order.Status.ACTIVE
+    assert order.status == Order.Status.ASSET_VERIFICATION
 
-    # Calling again on ACTIVE order returns order unchanged
+    # Calling again on ASSET_VERIFICATION order returns order unchanged
     updated = order.confirm_login(actor=buyer1)
-    assert updated.status == Order.Status.ACTIVE
+    assert updated.status == Order.Status.ASSET_VERIFICATION
 
 
 @pytest.mark.django_db
@@ -209,7 +228,7 @@ def test_buyer_cancel_and_force_cancel_rules(active_listing, buyer1, seller) -> 
     assert exc_info.value.forbidden is True
 
     # Force cancel fails on PENDING order
-    with pytest.raises(OrderForceCancelError, match="Only paid or active orders can be force-cancelled"):
+    with pytest.raises(OrderForceCancelError, match="Cannot force-cancel order in status=pending"):
         order.force_cancel()
 
     # Pay order
