@@ -13,14 +13,8 @@ from rest_framework.views import APIView
 from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
-from apps.orders.services import (
-    cancel_pending_order,
-    complete_order_if_due,
-    confirm_login,
-    place_order,
-)
+from apps.orders.services import place_order
 from apps.payments.services import simulate_pay
-
 
 
 logger = logging.getLogger(__name__)
@@ -60,7 +54,7 @@ class OrderDetailView(APIView):
         if order is None:
             raise NotFound()
         # Check-on-read timer (Phase A; also run manage.py complete_expired_orders)
-        order = complete_order_if_due(order=order)
+        order = order.complete()
         return Response(OrderSerializer(order).data)
 
 
@@ -71,7 +65,7 @@ class OrderCancelView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
-        order = cancel_pending_order(order=order, actor=request.user)
+        order = order.cancel(request.user)
         return Response(OrderSerializer(order).data)
 
 
@@ -111,5 +105,5 @@ class OrderConfirmLoginView(APIView):
         order = order_for_participant(request.user, pk)
         if order is None:
             raise NotFound()
-        order = confirm_login(order=order, actor=request.user)
+        order = order.confirm_login(request.user)
         return Response(OrderSerializer(order).data)

@@ -14,7 +14,7 @@ from apps.catalog.models import Offering
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
-from apps.orders.services import complete_expired_orders, complete_order_if_due, force_cancel_order
+from apps.orders.services import complete_expired_orders
 
 
 User = get_user_model()
@@ -66,7 +66,7 @@ def test_complete_when_ends_at_passed(api_client, seller, buyer) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    completed = complete_order_if_due(order=order)
+    completed = order.complete()
     assert completed.status == Order.Status.COMPLETED
     listing = Listing.objects.get(pk=order.listing_id)
     assert listing.status == Listing.Status.ACTIVE
@@ -103,7 +103,7 @@ def test_force_cancel_frees_listing(api_client, seller, buyer) -> None:
     assert order.listing.status == Listing.Status.RENTED or (
         Listing.objects.get(pk=order.listing_id).status == Listing.Status.RENTED
     )
-    force_cancel_order(order=order)
+    order.force_cancel()
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
     assert Listing.objects.get(pk=order.listing_id).status == Listing.Status.ACTIVE
@@ -122,5 +122,5 @@ def test_buyer_cannot_cancel_after_paid(api_client, seller, buyer) -> None:
 @pytest.mark.django_db
 def test_complete_not_before_ends_at(api_client, seller, buyer) -> None:
     order = _paid_order(api_client, seller, buyer)
-    order = complete_order_if_due(order=order)
+    order = order.complete()
     assert order.status == Order.Status.PAID

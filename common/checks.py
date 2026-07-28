@@ -63,3 +63,28 @@ def check_fk_related_names(app_configs, **kwargs):
                         )
                     )
     return errors
+
+
+_FORBIDDEN_DOMAIN_ALIASES = frozenset({"customer", "ad", "booking", "trade"})
+
+
+@register(Tags.models)
+def check_ubiquitous_language_naming(app_configs, **kwargs):
+    """Ensure models and fields do not use forbidden non-domain term aliases.
+
+    Enforces DDD Ubiquitous Language terms defined in GLOSSARY.md and CONTEXT.md.
+    """
+    errors = []
+    for model in _project_models():
+        for field in model._meta.fields:
+            if field.name.lower() in _FORBIDDEN_DOMAIN_ALIASES:
+                errors.append(
+                    Error(
+                        f"{model.__name__}.{field.name}: field uses forbidden non-domain alias "
+                        f"'{field.name}' (see GLOSSARY.md / CONTEXT.md).",
+                        obj=model,
+                        id="common.E011",
+                    )
+                )
+    return errors
+

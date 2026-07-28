@@ -14,7 +14,6 @@ from apps.catalog.models import Offering
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
-from apps.orders.services import complete_order_if_due, force_cancel_order
 from apps.payments.models import Disbursement
 
 from apps.payments.services.execute_disbursement import (
@@ -69,7 +68,7 @@ def test_execute_seller_payout_credits_balance(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
@@ -87,7 +86,7 @@ def test_execute_deposit_refund_via_gateway(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.DEPOSIT_REFUND
     )
@@ -100,7 +99,7 @@ def test_execute_deposit_refund_via_gateway(api_client) -> None:
 @pytest.mark.django_db
 def test_execute_full_refund_after_force_cancel(api_client) -> None:
     order = _paid_order(api_client)
-    force_cancel_order(order=order)
+    order.force_cancel()
     full = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
     approve_and_execute_disbursement(disbursement=full)
     full.refresh_from_db()
@@ -115,7 +114,7 @@ def test_reject_pending_disbursement(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
@@ -133,7 +132,7 @@ def test_execute_idempotent(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
@@ -149,7 +148,7 @@ def test_cannot_reject_executed(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )

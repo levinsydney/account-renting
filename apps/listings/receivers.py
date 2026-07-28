@@ -4,7 +4,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.listings.models import Listing
-from apps.orders.signals import order_cancelled, order_completed, order_force_cancelled, order_paid
+from apps.orders.signals import order_completed, order_force_cancelled, order_paid
 
 
 @receiver(order_paid)

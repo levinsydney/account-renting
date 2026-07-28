@@ -6,13 +6,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.listings.models import Listing
-from apps.orders.errors import (
-    OrderCancelError,
-    OrderConfirmLoginError,
-    OrderForceCancelError,
-    OrderPayError,
-    OrderValidationError,
-)
+from apps.orders.errors import OrderValidationError
 from apps.orders.models import Order
 
 
@@ -37,26 +31,6 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
     )
 
 
-def apply_successful_payment_to_order(*, order: Order) -> Order:
-    """Mark order paid after successful payment."""
-    return order.mark_as_paid()
-
-
-def pay_order(*, order: Order) -> Order:
-    """Alias for apply_successful_payment_to_order."""
-    return order.mark_as_paid()
-
-
-def confirm_login(*, order: Order, actor: AbstractBaseUser) -> Order:
-    """Dual login confirmation after paid."""
-    return order.confirm_login(actor)
-
-
-def complete_order_if_due(*, order: Order) -> Order:
-    """If paid/active and ends_at <= now, mark completed."""
-    return order.complete()
-
-
 @transaction.atomic
 def complete_expired_orders() -> int:
     """Bulk-complete all due paid/active orders. Returns count completed."""
@@ -71,12 +45,3 @@ def complete_expired_orders() -> int:
         count += 1
     return count
 
-
-def cancel_pending_order(*, order: Order, actor: AbstractBaseUser) -> Order:
-    """Buyer cancel while pending."""
-    return order.cancel(actor)
-
-
-def force_cancel_order(*, order: Order) -> Order:
-    """Manager force-cancel for paid/active orders."""
-    return order.force_cancel()

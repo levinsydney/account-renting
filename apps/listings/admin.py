@@ -38,7 +38,7 @@ class ListingAdmin(admin.ModelAdmin):
                 approve_listing(listing=listing)
                 ok += 1
             except ListingLifecycleError as exc:
-                self.message_user(request, f"#{listing.pk}: {exc}", level=messages.ERROR)
+                self.message_user(request, f"#{listing.pk}: {exc.message}", level=messages.ERROR)
         if ok:
             self.message_user(request, f"Approved {ok} listing(s).", level=messages.SUCCESS)
 
@@ -50,6 +50,6 @@ class ListingAdmin(admin.ModelAdmin):
                 reject_listing(listing=listing)
                 ok += 1
             except ListingLifecycleError as exc:
-                self.message_user(request, f"#{listing.pk}: {exc}", level=messages.ERROR)
+                self.message_user(request, f"#{listing.pk}: {exc.message}", level=messages.ERROR)
         if ok:
             self.message_user(request, f"Rejected {ok} listing(s).", level=messages.SUCCESS)

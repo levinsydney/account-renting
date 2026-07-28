@@ -5,10 +5,10 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
-from common.models import TimeStampedModel
+from common.models import LifecycleModel
 
 
-class Payment(TimeStampedModel):
+class Payment(LifecycleModel):
     class Status(models.TextChoices):
         CREATED = "created", "Created"
         SUCCEEDED = "succeeded", "Succeeded"
@@ -29,6 +29,7 @@ class Payment(TimeStampedModel):
         db_index=True,
     )
     external_id = models.CharField(max_length=128, blank=True, db_index=True)
+
     client_payload = models.JSONField(default=dict, blank=True)
     succeeded_at = models.DateTimeField(null=True, blank=True)
 
@@ -50,7 +51,8 @@ class Payment(TimeStampedModel):
         return self.amount
 
 
-class Disbursement(TimeStampedModel):
+class Disbursement(LifecycleModel):
+
     """Money-out intent; Manager must approve before execute (Phase B)."""
 
     class Type(models.TextChoices):

@@ -6,10 +6,11 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
-from common.models import TimeStampedModel
+from common.models import LifecycleModel
 
 
-class Listing(TimeStampedModel):
+class Listing(LifecycleModel):
+
     class Status(models.TextChoices):
         PENDING_REVIEW = "pending_review", "Pending review"
         ACTIVE = "active", "Active"

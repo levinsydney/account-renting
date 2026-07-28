@@ -4,7 +4,6 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.orders.errors import OrderPayError
-from apps.orders.services import apply_successful_payment_to_order
 
 from apps.payments.models import Payment
 from common.errors import DomainError
@@ -22,7 +21,7 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
     if payment.status == Payment.Status.SUCCEEDED:
         # Ensure order side effects exist (e.g. after partial failure recovery)
         try:
-            apply_successful_payment_to_order(order=payment.order)
+            payment.order.mark_as_paid()
         except OrderPayError:
             pass
         return payment
@@ -31,7 +30,7 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
         raise PaymentSettleError("Cannot succeed a failed payment.")
 
     try:
-        apply_successful_payment_to_order(order=payment.order)
+        payment.order.mark_as_paid()
     except OrderPayError:
         payment.status = Payment.Status.FAILED
         payment.save(update_fields=["status", "updated_at"])

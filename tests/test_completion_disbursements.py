@@ -13,7 +13,6 @@ from apps.catalog.models import Offering
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
-from apps.orders.services import complete_order_if_due
 from apps.payments.models import Disbursement
 
 from apps.payments.services.disbursements import ensure_completion_disbursements
@@ -63,7 +62,7 @@ def test_complete_creates_two_pending_disbursements(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
 
     rows = list(Disbursement.objects.filter(order=order).order_by("type"))
     assert len(rows) == 2
@@ -100,6 +99,6 @@ def test_skip_deposit_disbursement_when_zero(api_client) -> None:
         ends_at=timezone.now() - timedelta(seconds=1),
     )
     order.refresh_from_db()
-    complete_order_if_due(order=order)
+    order.complete()
     types = set(Disbursement.objects.filter(order=order).values_list("type", flat=True))
     assert types == {Disbursement.Type.SELLER_PAYOUT}

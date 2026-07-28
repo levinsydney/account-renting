@@ -15,3 +15,16 @@ class TimeStampedModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+class LifecycleModel(TimeStampedModel):
+    """Abstract base model for domain entities following a lifecycle status machine."""
+
+    status = models.CharField(
+        max_length=32,
+        db_index=True,
+    )
+
+    class Meta:
+        abstract = True
+

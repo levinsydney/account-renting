@@ -4,10 +4,12 @@ Django + DRF marketplace API for **game account rental** (三角洲行动 first)
 
 | Doc | Purpose |
 |-----|---------|
+| [`GLOSSARY.md`](GLOSSARY.md) | Domain-Driven Design (DDD) Ubiquitous Language & Bounded Contexts |
+| [`CONTEXT.md`](CONTEXT.md) | Domain glossary & model conventions |
 | [`docs/prd-phase-a.md`](docs/prd-phase-a.md) | Learning MVP (lifecycle, no real rails) |
 | [`docs/prd-phase-b.md`](docs/prd-phase-b.md) | Money rails (Fake gateway, disbursements, provider placeholders) |
-| [`CONTEXT.md`](CONTEXT.md) | Domain glossary |
 | [`.scratch/phase-a/`](.scratch/phase-a/), [`.scratch/phase-b/`](.scratch/phase-b/) | Tickets |
+
 
 ## Requirements
 

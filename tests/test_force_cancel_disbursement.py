@@ -10,7 +10,6 @@ from apps.catalog.models import Offering
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
-from apps.orders.services import force_cancel_order
 from apps.payments.models import Disbursement
 
 from apps.payments.services.disbursements import ensure_force_cancel_full_refund
@@ -56,7 +55,7 @@ def _paid_order(api_client) -> Order:
 @pytest.mark.django_db
 def test_force_cancel_creates_full_refund(api_client) -> None:
     order = _paid_order(api_client)
-    force_cancel_order(order=order)
+    order.force_cancel()
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
     d = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
@@ -69,7 +68,7 @@ def test_force_cancel_creates_full_refund(api_client) -> None:
 @pytest.mark.django_db
 def test_force_cancel_full_refund_idempotent(api_client) -> None:
     order = _paid_order(api_client)
-    force_cancel_order(order=order)
+    order.force_cancel()
     ensure_force_cancel_full_refund(order=order)
     assert (
         Disbursement.objects.filter(

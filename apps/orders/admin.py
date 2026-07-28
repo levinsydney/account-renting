@@ -6,8 +6,6 @@ from django.http import HttpRequest
 
 from apps.orders.errors import OrderForceCancelError
 from apps.orders.models import Order
-from apps.orders.services import force_cancel_order
-
 
 
 @admin.register(Order)
@@ -50,7 +48,7 @@ class OrderAdmin(admin.ModelAdmin):
         ok = 0
         for order in queryset:
             try:
-                force_cancel_order(order=order)
+                order.force_cancel()
                 ok += 1
             except OrderForceCancelError as exc:
                 self.message_user(

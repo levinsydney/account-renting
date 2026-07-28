@@ -9,11 +9,11 @@ from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
-from common.models import TimeStampedModel
+from common.models import LifecycleModel
 
 
+class Order(LifecycleModel):
 
-class Order(TimeStampedModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         PAID = "paid", "Paid"

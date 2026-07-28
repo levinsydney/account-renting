@@ -3,9 +3,10 @@
 from django.db import transaction
 
 from apps.listings.models import Listing
+from common.errors import DomainError
 
 
-class ListingLifecycleError(Exception):
+class ListingLifecycleError(DomainError):
     """Invalid listing status transition."""
 
 
