@@ -6,3 +6,7 @@ class ListingsConfig(AppConfig):
     name = "apps.listings"
     label = "listings"
     verbose_name = "Listings"
+
+    def ready(self) -> None:
+        import apps.listings.receivers  # noqa: F401
+

@@ -13,11 +13,15 @@ from rest_framework.views import APIView
 from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
 from apps.orders.selectors import order_for_participant, orders_for_participant
-from apps.orders.services.cancel import cancel_pending_order
-from apps.orders.services.complete import complete_order_if_due
-from apps.orders.services.confirm_login import confirm_login
-from apps.orders.services.place import place_order
-from apps.payments.services.legacy_pay import simulate_pay
+from apps.orders.services import (
+    cancel_pending_order,
+    complete_order_if_due,
+    confirm_login,
+    place_order,
+)
+from apps.payments.services import simulate_pay
+
+
 
 logger = logging.getLogger(__name__)
 

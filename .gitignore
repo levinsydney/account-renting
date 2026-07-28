@@ -29,3 +29,8 @@ htmlcov/
 staticfiles/
 media/
 local_settings.py
+
+# Local tooling / scratch
+.scratch/
+.codegraph/
+

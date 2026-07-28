@@ -23,5 +23,5 @@ urlpatterns = [
         SpectacularRedocView.as_view(url_name="api-schema"),
         name="api-redoc",
     ),
-    # path("", RedirectView.as_view(url="/api/docs/"), name="home"),
+    path("", RedirectView.as_view(url="/api/docs/"), name="home"),
 ]

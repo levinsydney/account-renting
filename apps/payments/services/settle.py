@@ -3,7 +3,9 @@
 from django.db import transaction
 from django.utils import timezone
 
-from apps.orders.services.pay import OrderPayError, apply_successful_payment_to_order
+from apps.orders.errors import OrderPayError
+from apps.orders.services import apply_successful_payment_to_order
+
 from apps.payments.models import Payment
 from common.errors import DomainError
 

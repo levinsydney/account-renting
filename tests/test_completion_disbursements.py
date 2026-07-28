@@ -13,8 +13,9 @@ from apps.catalog.models import Offering
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
-from apps.orders.services.complete import complete_order_if_due
+from apps.orders.services import complete_order_if_due
 from apps.payments.models import Disbursement
+
 from apps.payments.services.disbursements import ensure_completion_disbursements
 
 User = get_user_model()

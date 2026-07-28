@@ -6,3 +6,7 @@ class PaymentsConfig(AppConfig):
     name = "apps.payments"
     label = "payments"
     verbose_name = "Payments"
+
+    def ready(self) -> None:
+        import apps.payments.receivers  # noqa: F401
+

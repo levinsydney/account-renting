@@ -2,7 +2,8 @@
 
 from django.core.management.base import BaseCommand
 
-from apps.orders.services.complete import complete_expired_orders
+from apps.orders.services import complete_expired_orders
+
 
 
 class Command(BaseCommand):
