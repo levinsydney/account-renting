@@ -6,7 +6,7 @@ from apps.orders.models import Order
 
 
 class OrderSerializer(serializers.ModelSerializer):
-    """Includes pay_total (rent + deposit) for display; no gateway charge."""
+    """Includes pay_total (rent + handling_fee + deposit) for display; no gateway charge."""
 
     pay_total = serializers.SerializerMethodField()
 
@@ -19,6 +19,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "seller",
             "rent",
             "deposit",
+            "handling_fee_amount",
             "pay_total",
             "rental_days",
             "status",
@@ -32,7 +33,7 @@ class OrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_pay_total(self, obj: Order) -> str:
-        total = obj.rent + obj.deposit
+        total = obj.rent + obj.handling_fee_amount + obj.deposit
         return f"{total:.2f}"
 
 

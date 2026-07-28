@@ -34,7 +34,7 @@ def create_order_payment(*, order: Order, buyer: AbstractBaseUser) -> Payment:
     if existing is not None:
         return existing
 
-    amount = order.rent + order.deposit
+    amount = order.rent + order.handling_fee_amount + order.deposit
     if amount <= 0:
         raise PaymentCheckoutError("Order amount must be positive.")
 
@@ -43,7 +43,7 @@ def create_order_payment(*, order: Order, buyer: AbstractBaseUser) -> Payment:
         CreatePaymentRequest(
             order_id=str(order.pk),
             amount=Decimal(amount),
-            description=f"Order #{order.pk} rent+deposit",
+            description=f"Order #{order.pk} rent+handling+deposit",
             metadata={"order_id": order.pk},
         )
     )

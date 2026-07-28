@@ -73,7 +73,7 @@ def test_create_payment_for_pending_order(api_client, buyer, pending_order) -> N
     body = response.json()
     assert body["status"] == Payment.Status.CREATED
     assert body["provider"] == "fake"
-    assert body["amount"] == "30.00"
+    assert body["amount"] == "30.50"  # rent(10) + handling_fee(0.50) + deposit(20)
     assert body["external_id"].startswith("fake_pay_")
     assert Payment.objects.filter(order=pending_order).count() == 1
 

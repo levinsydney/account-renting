@@ -23,7 +23,14 @@ class ServiceTypeAdmin(admin.ModelAdmin):
 
 @admin.register(Offering)
 class OfferingAdmin(admin.ModelAdmin):
-    list_display = ("game", "service_type", "is_active", "updated_at")
+    list_display = (
+        "game",
+        "service_type",
+        "is_active",
+        "commission_rate",
+        "handling_fee_rate",
+        "updated_at",
+    )
     list_filter = ("is_active", "service_type", "game")
     search_fields = ("game__name", "service_type__code", "notes")
     autocomplete_fields = ("game", "service_type")

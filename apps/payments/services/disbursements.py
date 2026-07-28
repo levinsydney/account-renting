@@ -1,9 +1,13 @@
 """Create Disbursement rows (pending Manager approval)."""
 
+from decimal import Decimal
+
 from django.db import transaction
 
 from apps.orders.models import Order
 from apps.payments.models import Disbursement, Payment
+
+_TWO_PLACES = Decimal("0.01")
 
 
 def _latest_succeeded_payment(order: Order) -> Payment | None:
@@ -48,13 +52,14 @@ def ensure_completion_disbursements(*, order: Order) -> list[Disbursement]:
             created.append(d)
 
     if order.rent > 0:
+        payout = (order.rent * (Decimal("1") - order.commission_rate)).quantize(_TWO_PLACES)
         d, was_created = Disbursement.objects.get_or_create(
             order=order,
             type=Disbursement.Type.SELLER_PAYOUT,
             defaults={
                 "payment": payment,
                 "user_id": order.seller_id,
-                "amount": order.rent,
+                "amount": payout,
                 "currency": "CNY",
                 "status": Disbursement.Status.PENDING_APPROVAL,
                 "notes": "Seller rent after rental completed",
@@ -80,7 +85,7 @@ def ensure_force_cancel_full_refund(*, order: Order) -> Disbursement | None:
     if payment is None:
         return None
 
-    amount = order.rent + order.deposit
+    amount = order.rent + order.handling_fee_amount + order.deposit
     if amount <= 0:
         return None
 

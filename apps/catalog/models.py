@@ -1,5 +1,8 @@
 """Catalog: games, service types, and offerings (data, not per-game packages)."""
 
+from decimal import Decimal
+
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 
 from common.models import TimeStampedModel
@@ -46,6 +49,21 @@ class Offering(TimeStampedModel):
     )
     is_active = models.BooleanField(default=True)
     notes = models.CharField(max_length=255, blank=True)
+    # Platform pricing — Admin-configurable per offering, invisible to users
+    commission_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=Decimal("0.0500"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))],
+        help_text="Platform commission rate (0.05 = 5%). Deducted from seller payout.",
+    )
+    handling_fee_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=Decimal("0.0500"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))],
+        help_text="Handling fee rate charged to buyer (0.05 = 5%). Added to pay total.",
+    )
 
     class Meta:
         constraints = [

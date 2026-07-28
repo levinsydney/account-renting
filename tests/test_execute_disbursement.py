@@ -76,7 +76,9 @@ def test_execute_seller_payout_credits_balance(api_client) -> None:
     payout.refresh_from_db()
     assert payout.status == Disbursement.Status.EXECUTED
     assert payout.executed_at is not None
-    assert get_or_create_profile(user=order.seller).balance == order.rent
+    assert get_or_create_profile(user=order.seller).balance == (
+        order.rent * (Decimal("1") - order.commission_rate)
+    )
 
 
 @pytest.mark.django_db
@@ -104,7 +106,7 @@ def test_execute_full_refund_after_force_cancel(api_client) -> None:
     approve_and_execute_disbursement(disbursement=full)
     full.refresh_from_db()
     assert full.status == Disbursement.Status.EXECUTED
-    assert full.amount == order.rent + order.deposit
+    assert full.amount == order.rent + order.handling_fee_amount + order.deposit
 
 
 @pytest.mark.django_db
@@ -138,7 +140,9 @@ def test_execute_idempotent(api_client) -> None:
     )
     approve_and_execute_disbursement(disbursement=payout)
     approve_and_execute_disbursement(disbursement=payout)
-    assert get_or_create_profile(user=order.seller).balance == order.rent
+    assert get_or_create_profile(user=order.seller).balance == (
+        order.rent * (Decimal("1") - order.commission_rate)
+    )
 
 
 @pytest.mark.django_db

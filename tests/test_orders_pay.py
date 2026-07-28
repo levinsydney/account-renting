@@ -79,7 +79,7 @@ def test_pay_sets_paid_and_ends_at(api_client, buyer, active_listing) -> None:
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
     assert body["status"] == Order.Status.PAID
-    assert body["pay_total"] == "30.00"
+    assert body["pay_total"] == "30.50"  # rent(10) + handling_fee(0.50) + deposit(20)
     assert body["paid_at"] is not None
     order = Order.objects.get(pk=order_id)
     assert order.paid_at is not None

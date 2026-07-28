@@ -1,6 +1,7 @@
 """Complete rental creates deposit_refund + seller_payout (Phase B ticket 04)."""
 
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -72,7 +73,9 @@ def test_complete_creates_two_pending_disbursements(api_client) -> None:
     assert by_type[Disbursement.Type.DEPOSIT_REFUND].status == (
         Disbursement.Status.PENDING_APPROVAL
     )
-    assert by_type[Disbursement.Type.SELLER_PAYOUT].amount == order.rent
+    assert by_type[Disbursement.Type.SELLER_PAYOUT].amount == (
+        order.rent * (Decimal("1") - order.commission_rate)
+    )
     assert by_type[Disbursement.Type.SELLER_PAYOUT].user_id == order.seller_id
     assert by_type[Disbursement.Type.SELLER_PAYOUT].status == (
         Disbursement.Status.PENDING_APPROVAL

@@ -33,8 +33,14 @@ def create_listing(
     _validate_offering(offering)
     if rent <= 0:
         raise ListingValidationError("Rent must be greater than zero.", field="rent")
-    if deposit < 0:
-        raise ListingValidationError("Deposit cannot be negative.", field="deposit")
+    if deposit < rent:
+        raise ListingValidationError(
+            "Deposit must be at least 1× the rent.", field="deposit"
+        )
+    if deposit > rent * 5:
+        raise ListingValidationError(
+            "Deposit cannot exceed 5× the rent.", field="deposit"
+        )
     if rental_days < 1:
         raise ListingValidationError("Rental days must be at least 1.", field="rental_days")
 
