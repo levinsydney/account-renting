@@ -21,6 +21,10 @@ class UserProfile(TimeStampedModel):
         decimal_places=2,
         default=Decimal("0.00"),
     )
+    is_flagged = models.BooleanField(
+        default=False,
+        help_text="Flagged for safety/fraud (Phase C: audit note only).",
+    )
 
     class Meta:
         constraints = [

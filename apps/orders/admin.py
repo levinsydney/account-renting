@@ -80,8 +80,6 @@ class OrderAdmin(admin.ModelAdmin):
         return HttpResponseRedirect(f"../force-cancel-with-reason/?{qs}")
 
     def force_cancel_with_reason_view(self, request: HttpRequest) -> HttpResponse:
-        from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
-
         ids = request.GET.getlist("ids") or request.POST.getlist("ids")
         orders = Order.objects.filter(pk__in=ids)
 

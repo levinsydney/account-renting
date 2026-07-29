@@ -94,6 +94,30 @@ def test_mark_as_paid_releases_reservation(
     assert ListingReservation.objects.filter(listing=listing, buyer=buyer).count() == 0
 
 
+@pytest.mark.django_db
+def test_expired_reservations_cleaned_on_place(
+    api_client, buyer, seller, offering
+) -> None:
+    """Expired reservations are swept (check-on-read) when buyer places a new order."""
+    from apps.listings.models import ListingReservation
+
+    listing1 = _make_listing(seller, offering)
+    _place(api_client, buyer, listing1.id)
+    # Expire the reservation manually
+    ListingReservation.objects.filter(buyer=buyer).update(
+        expires_at=timezone.now() - timedelta(minutes=1),
+    )
+    # Cancel the pending order so the cap doesn't block
+    order = Order.objects.get(listing=listing1, buyer=buyer)
+    api_client.post(reverse("order-cancel", args=[order.id]))
+
+    listing2 = _make_listing(seller, offering)
+    _place(api_client, buyer, listing2.id)
+    # Old expired reservation should be gone; only the new one exists
+    assert ListingReservation.objects.filter(buyer=buyer).count() == 1
+    assert ListingReservation.objects.filter(buyer=buyer).first().listing_id == listing2.id
+
+
 # ── Concurrency caps: pending ──────────────────────────────────────
 
 

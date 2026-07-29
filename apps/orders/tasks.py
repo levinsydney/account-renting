@@ -7,7 +7,7 @@ Business logic stays in the model layer.
 from datetime import timedelta
 
 from celery import shared_task
-from django.db.models import F, Q
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.orders.models import Order

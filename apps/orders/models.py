@@ -32,14 +32,6 @@ class Order(LifecycleModel):
         SAFETY_FRAUD = "safety_fraud", "Safety / fraud"
         OTHER = "other", "Other"
 
-    # Reasons that result in full_refund to buyer (vs buyer_fault → payout to seller)
-    _FULL_REFUND_REASONS = frozenset({
-        ForceCancelReason.SELLER_FAULT,
-        ForceCancelReason.MUTUAL_AGREE,
-        ForceCancelReason.PLATFORM_ERROR,
-        ForceCancelReason.SAFETY_FRAUD,
-    })
-
     # Statuses that count as "post-payment active" for force-cancel eligibility
     _FORCE_CANCELLABLE = (
         Status.PAID,
@@ -368,6 +360,15 @@ class Order(LifecycleModel):
         order.force_cancel_reason = reason
         order.save(update_fields=["status", "force_cancel_reason", "updated_at"])
         self.refresh_from_db()
+
+        # safety_fraud: flag both parties (Phase C: audit note only)
+        if reason == Order.ForceCancelReason.SAFETY_FRAUD.value:
+            from apps.users.models import UserProfile
+            for user_id in (order.buyer_id, order.seller_id):
+                profile, _ = UserProfile.objects.get_or_create(user_id=user_id)
+                profile.is_flagged = True
+                profile.save(update_fields=["is_flagged", "updated_at"])
+
         order_force_cancelled.send(
             sender=self.__class__, order=self, reason=reason
         )

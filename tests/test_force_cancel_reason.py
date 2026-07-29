@@ -175,3 +175,26 @@ def test_force_cancel_disbursements_idempotent(api_client, offering) -> None:
         ).count()
         == 1
     )
+
+
+# ── safety_fraud flags both parties ────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_safety_fraud_flags_both_parties(api_client, offering) -> None:
+    order = _paid_order(api_client, offering)
+    order.force_cancel("safety_fraud")
+    buyer_profile = get_or_create_profile(user=order.buyer)
+    seller_profile = get_or_create_profile(user=order.seller)
+    assert buyer_profile.is_flagged is True
+    assert seller_profile.is_flagged is True
+
+
+@pytest.mark.django_db
+def test_non_safety_reasons_do_not_flag(api_client, offering) -> None:
+    order = _paid_order(api_client, offering)
+    order.force_cancel("seller_fault")
+    buyer_profile = get_or_create_profile(user=order.buyer)
+    seller_profile = get_or_create_profile(user=order.seller)
+    assert buyer_profile.is_flagged is False
+    assert seller_profile.is_flagged is False

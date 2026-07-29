@@ -65,6 +65,13 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
             field="listing_id",
         )
 
+    # Sweep expired reservations for this buyer (check-on-read)
+    from apps.listings.models import ListingReservation
+    ListingReservation.objects.filter(
+        buyer=buyer,
+        expires_at__lt=timezone.now(),
+    ).delete()
+
     offering = listing.offering
     commission_rate = offering.commission_rate
     handling_fee_rate = offering.handling_fee_rate
@@ -85,7 +92,6 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
         status=Order.Status.PENDING,
     )
 
-    from apps.listings.models import ListingReservation
     ListingReservation.objects.create(
         listing=listing,
         buyer=buyer,

@@ -12,7 +12,7 @@ User = get_user_model()
 class UserProfileInline(admin.StackedInline):
     model = UserProfile
     can_delete = False
-    readonly_fields = ("balance", "created_at", "updated_at")
+    readonly_fields = ("balance", "is_flagged", "created_at", "updated_at")
 
 
 # Re-register User with profile inline
