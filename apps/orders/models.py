@@ -24,6 +24,22 @@ class Order(LifecycleModel):
         CANCELLED = "cancelled", "Cancelled"
         REFUNDED = "refunded", "Refunded"
 
+    class ForceCancelReason(models.TextChoices):
+        BUYER_FAULT = "buyer_fault", "Buyer fault"
+        SELLER_FAULT = "seller_fault", "Seller fault"
+        MUTUAL_AGREE = "mutual_agree", "Mutual agreement"
+        PLATFORM_ERROR = "platform_error", "Platform error"
+        SAFETY_FRAUD = "safety_fraud", "Safety / fraud"
+        OTHER = "other", "Other"
+
+    # Reasons that result in full_refund to buyer (vs buyer_fault → payout to seller)
+    _FULL_REFUND_REASONS = frozenset({
+        ForceCancelReason.SELLER_FAULT,
+        ForceCancelReason.MUTUAL_AGREE,
+        ForceCancelReason.PLATFORM_ERROR,
+        ForceCancelReason.SAFETY_FRAUD,
+    })
+
     # Statuses that count as "post-payment active" for force-cancel eligibility
     _FORCE_CANCELLABLE = (
         Status.PAID,
@@ -94,7 +110,9 @@ class Order(LifecycleModel):
     seller_confirmed_at = models.DateTimeField(null=True, blank=True)
     asset_verification_started_at = models.DateTimeField(null=True, blank=True)
     login_deadline_at = models.DateTimeField(null=True, blank=True)
-    force_cancel_reason = models.CharField(max_length=32, blank=True)
+    force_cancel_reason = models.CharField(
+        max_length=32, blank=True, choices=ForceCancelReason.choices
+    )
     refunded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -274,7 +292,11 @@ class Order(LifecycleModel):
         order.status = Order.Status.CANCELLED
         order.save(update_fields=["status", "updated_at"])
         self.refresh_from_db()
-        order_force_cancelled.send(sender=self.__class__, order=self)
+        order_force_cancelled.send(
+            sender=self.__class__,
+            order=self,
+            reason=Order.ForceCancelReason.SELLER_FAULT.value,
+        )
         return self
 
     @transaction.atomic
@@ -317,8 +339,14 @@ class Order(LifecycleModel):
         return self
 
     @transaction.atomic
-    def force_cancel(self) -> "Order":
-        """Manager force-cancels a post-payment order."""
+    def force_cancel(self, reason: str) -> "Order":
+        """Manager force-cancels a post-payment order with a reason.
+
+        Reason determines the money path:
+        - buyer_fault → cancellation_payout_to_seller
+        - seller_fault/mutual_agree/platform_error/safety_fraud → full_refund
+        - other → rejected (ambiguous money path)
+        """
         from apps.orders.errors import OrderForceCancelError
         from apps.orders.signals import order_force_cancelled
 
@@ -328,10 +356,21 @@ class Order(LifecycleModel):
                 f"Cannot force-cancel order in status={order.status}."
             )
 
+        valid_reasons = {r.value for r in Order.ForceCancelReason}
+        if reason not in valid_reasons:
+            raise OrderForceCancelError(f"Invalid force-cancel reason: {reason}.")
+        if reason == Order.ForceCancelReason.OTHER.value:
+            raise OrderForceCancelError(
+                "Reason 'other' is not allowed for force-cancel."
+            )
+
         order.status = Order.Status.CANCELLED
-        order.save(update_fields=["status", "updated_at"])
+        order.force_cancel_reason = reason
+        order.save(update_fields=["status", "force_cancel_reason", "updated_at"])
         self.refresh_from_db()
-        order_force_cancelled.send(sender=self.__class__, order=self)
+        order_force_cancelled.send(
+            sender=self.__class__, order=self, reason=reason
+        )
         return self
 
 

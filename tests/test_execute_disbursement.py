@@ -101,7 +101,7 @@ def test_execute_deposit_refund_via_gateway(api_client) -> None:
 @pytest.mark.django_db
 def test_execute_full_refund_after_force_cancel(api_client) -> None:
     order = _paid_order(api_client)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     full = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
     approve_and_execute_disbursement(disbursement=full)
     full.refresh_from_db()

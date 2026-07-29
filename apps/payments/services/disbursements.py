@@ -72,10 +72,14 @@ def ensure_completion_disbursements(*, order: Order) -> list[Disbursement]:
 
 
 @transaction.atomic
-def ensure_force_cancel_full_refund(*, order: Order) -> Disbursement | None:
-    """Idempotently create full_refund (rent+deposit) after Manager force-cancel.
+def ensure_force_cancel_disbursements(
+    *, order: Order, reason: str
+) -> Disbursement | None:
+    """Create disbursements based on force-cancel reason.
 
-    Only if a successful Payment exists and total > 0. pending_approval only.
+    buyer_fault → cancellation_payout_to_seller (rent net commission + deposit to seller).
+    seller_fault/mutual_agree/platform_error/safety_fraud → full_refund to buyer.
+    Only if a successful Payment exists. pending_approval only.
     """
     order = Order.objects.select_for_update().get(pk=order.pk)
     if order.status != Order.Status.CANCELLED:
@@ -85,11 +89,31 @@ def ensure_force_cancel_full_refund(*, order: Order) -> Disbursement | None:
     if payment is None:
         return None
 
+    if reason == Order.ForceCancelReason.BUYER_FAULT.value:
+        payout = (order.rent * (Decimal("1") - order.commission_rate)).quantize(_TWO_PLACES)
+        amount = payout + order.deposit
+        if amount <= 0:
+            return None
+        d, _ = Disbursement.objects.get_or_create(
+            order=order,
+            type=Disbursement.Type.CANCELLATION_PAYOUT_TO_SELLER,
+            defaults={
+                "payment": payment,
+                "user_id": order.seller_id,
+                "amount": amount,
+                "currency": "CNY",
+                "status": Disbursement.Status.PENDING_APPROVAL,
+                "notes": "Cancellation payout to seller (buyer_fault)",
+            },
+        )
+        return d
+
+    # All other valid reasons → full_refund to buyer
     amount = order.rent + order.handling_fee_amount + order.deposit
     if amount <= 0:
         return None
 
-    d, was_created = Disbursement.objects.get_or_create(
+    d, _ = Disbursement.objects.get_or_create(
         order=order,
         type=Disbursement.Type.FULL_REFUND,
         defaults={
@@ -98,7 +122,7 @@ def ensure_force_cancel_full_refund(*, order: Order) -> Disbursement | None:
             "amount": amount,
             "currency": "CNY",
             "status": Disbursement.Status.PENDING_APPROVAL,
-            "notes": "Full refund after Manager force-cancel",
+            "notes": f"Full refund after force-cancel ({reason})",
         },
     )
-    return d if was_created else d
+    return d

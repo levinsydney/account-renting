@@ -137,7 +137,7 @@ def test_order_force_cancelled_signal_triggers_full_refund(signal_buyer, signal_
     order_force_cancelled.connect(fc_receiver)
 
     try:
-        order.force_cancel()
+        order.force_cancel("seller_fault")
         fc_receiver.assert_called_once()
 
         active_listing.refresh_from_db()

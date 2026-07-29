@@ -7,7 +7,7 @@ from apps.orders.models import Order
 from apps.payments.services.checkout import create_order_payment
 from apps.payments.services.disbursements import (
     ensure_completion_disbursements,
-    ensure_force_cancel_full_refund,
+    ensure_force_cancel_disbursements,
 )
 from apps.payments.services.execute_disbursement import (
     DisbursementError,
@@ -25,7 +25,7 @@ __all__ = [
     "mark_payment_succeeded",
     "mark_payment_succeeded_by_external_id",
     "ensure_completion_disbursements",
-    "ensure_force_cancel_full_refund",
+    "ensure_force_cancel_disbursements",
     "approve_and_execute_disbursement",
     "reject_disbursement",
     "simulate_pay",

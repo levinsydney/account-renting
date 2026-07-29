@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a> &rsaquo;
+<a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> &rsaquo;
+<a href="{% url 'admin:orders_order_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> &rsaquo;
+{% trans 'Force-cancel with reason' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Force-cancel orders with reason</h1>
+
+<p>Select a reason for force-cancelling the following orders:</p>
+
+<ul>
+  {% for order in orders %}
+    <li>Order #{{ order.pk }} — {{ order.status }} (rent: {{ order.rent }}, deposit: {{ order.deposit }})</li>
+  {% endfor %}
+</ul>
+
+<form method="post">
+  {% csrf_token %}
+  {% for order in orders %}
+    <input type="hidden" name="ids" value="{{ order.pk }}">
+  {% endfor %}
+
+  <p>
+    <label for="id_reason"><strong>Reason:</strong></label>
+    <select name="reason" id="id_reason" required>
+      {% for value, label in reason_choices %}
+        <option value="{{ value }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </p>
+
+  <p class="deletelink-box">
+    <input type="submit" value="Force-cancel" class="default">
+    <a href="../../" class="cancellink">Cancel</a>
+  </p>
+</form>
+{% endblock %}

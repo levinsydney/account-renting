@@ -55,7 +55,10 @@ def approve_and_execute_disbursement(*, disbursement: Disbursement) -> Disbursem
             Disbursement.Type.FULL_REFUND,
         ):
             _execute_gateway_refund(d)
-        elif d.type == Disbursement.Type.SELLER_PAYOUT:
+        elif d.type in (
+            Disbursement.Type.SELLER_PAYOUT,
+            Disbursement.Type.CANCELLATION_PAYOUT_TO_SELLER,
+        ):
             credit_balance(user=d.user, amount=d.amount)
         else:
             raise DisbursementError(f"Unknown disbursement type={d.type}.")

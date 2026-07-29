@@ -229,7 +229,7 @@ def test_buyer_cancel_and_force_cancel_rules(active_listing, buyer1, seller) -> 
 
     # Force cancel fails on PENDING order
     with pytest.raises(OrderForceCancelError, match="Cannot force-cancel order in status=pending"):
-        order.force_cancel()
+        order.force_cancel("seller_fault")
 
     # Pay order
     order.mark_as_paid()
@@ -241,7 +241,7 @@ def test_buyer_cancel_and_force_cancel_rules(active_listing, buyer1, seller) -> 
         order.cancel(actor=buyer1)
 
     # Force cancel succeeds on PAID order and returns listing to ACTIVE
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     assert order.status == Order.Status.CANCELLED
 
     active_listing.refresh_from_db()

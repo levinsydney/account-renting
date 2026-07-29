@@ -292,7 +292,7 @@ def test_full_refund_includes_handling_fee(
     api_client.post(reverse("order-pay", args=[order_id]))
 
     order = Order.objects.get(pk=order_id)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
 
     refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.FULL_REFUND

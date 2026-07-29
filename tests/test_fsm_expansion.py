@@ -265,7 +265,7 @@ def test_report_mismatch_via_api(api_client, buyer, seller, offering) -> None:
 @pytest.mark.django_db
 def test_force_cancel_on_login_pushed(api_client, buyer, seller, offering) -> None:
     order = _login_pushed_order(api_client, buyer, seller, offering)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     assert order.status == Order.Status.CANCELLED
 
 
@@ -274,14 +274,14 @@ def test_force_cancel_on_asset_verification(
     api_client, buyer, seller, offering
 ) -> None:
     order = _asset_verification_order(api_client, buyer, seller, offering)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     assert order.status == Order.Status.CANCELLED
 
 
 @pytest.mark.django_db
 def test_force_cancel_on_active_rental(api_client, buyer, seller, offering) -> None:
     order = _active_rental_order(api_client, buyer, seller, offering)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     assert order.status == Order.Status.CANCELLED
 
 
@@ -296,7 +296,7 @@ def test_force_cancel_on_pending_fails(api_client, buyer, seller, offering) -> N
     ).json()["id"]
     order = Order.objects.get(pk=order_id)
     with pytest.raises(OrderForceCancelError):
-        order.force_cancel()
+        order.force_cancel("seller_fault")
 
 
 # ── complete on active_rental ──────────────────────────────────────

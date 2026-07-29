@@ -112,4 +112,9 @@ def test_disbursement_amount_must_be_positive(order_with_payment) -> None:
 @pytest.mark.django_db
 def test_disbursement_types_cover_phase_b() -> None:
     codes = {c.value for c in Disbursement.Type}
-    assert codes == {"deposit_refund", "seller_payout", "full_refund"}
+    assert codes == {
+        "deposit_refund",
+        "seller_payout",
+        "full_refund",
+        "cancellation_payout_to_seller",
+    }

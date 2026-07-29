@@ -103,7 +103,7 @@ def test_force_cancel_frees_listing(api_client, seller, buyer) -> None:
     assert order.listing.status == Listing.Status.RENTED or (
         Listing.objects.get(pk=order.listing_id).status == Listing.Status.RENTED
     )
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
     assert Listing.objects.get(pk=order.listing_id).status == Listing.Status.ACTIVE

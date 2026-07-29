@@ -12,7 +12,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.disbursements import ensure_force_cancel_full_refund
+from apps.payments.services.disbursements import ensure_force_cancel_disbursements
 
 User = get_user_model()
 
@@ -55,7 +55,7 @@ def _paid_order(api_client) -> Order:
 @pytest.mark.django_db
 def test_force_cancel_creates_full_refund(api_client) -> None:
     order = _paid_order(api_client)
-    order.force_cancel()
+    order.force_cancel("seller_fault")
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
     d = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
@@ -68,8 +68,8 @@ def test_force_cancel_creates_full_refund(api_client) -> None:
 @pytest.mark.django_db
 def test_force_cancel_full_refund_idempotent(api_client) -> None:
     order = _paid_order(api_client)
-    order.force_cancel()
-    ensure_force_cancel_full_refund(order=order)
+    order.force_cancel("seller_fault")
+    ensure_force_cancel_disbursements(order=order, reason="seller_fault")
     assert (
         Disbursement.objects.filter(
             order=order, type=Disbursement.Type.FULL_REFUND
@@ -106,6 +106,6 @@ def test_no_disbursement_without_successful_payment(api_client) -> None:
     # Simulate never-paid cancelled path: set cancelled without force-cancel service
     Order.objects.filter(pk=order.pk).update(status=Order.Status.CANCELLED)
     order.refresh_from_db()
-    result = ensure_force_cancel_full_refund(order=order)
+    result = ensure_force_cancel_disbursements(order=order, reason="seller_fault")
     assert result is None
     assert not Disbursement.objects.filter(order=order).exists()
