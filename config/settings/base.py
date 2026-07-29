@@ -1,5 +1,6 @@
 """Base settings shared by all environments."""
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -132,4 +133,27 @@ ALIPAY_PUBLIC_KEY = ""
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "/media/"
 ALIPAY_NOTIFY_URL = ""  # e.g. https://api.example.com/api/v1/payments/alipay/notify/
+
+# Celery (Phase C: active timers for order deadlines)
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
+CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "process-seller-ack-deadlines": {
+        "task": "apps.orders.tasks.process_seller_ack_deadlines",
+        "schedule": 300.0,  # every 5 minutes
+    },
+    "process-login-deadlines": {
+        "task": "apps.orders.tasks.process_login_deadlines",
+        "schedule": 300.0,  # every 5 minutes
+    },
+    "process-auto-confirms": {
+        "task": "apps.orders.tasks.process_auto_confirms",
+        "schedule": 120.0,  # every 2 minutes
+    },
+    "process-asset-verification-expiry": {
+        "task": "apps.orders.tasks.process_asset_verification_expiry",
+        "schedule": 120.0,  # every 2 minutes
+    },
+}
 
