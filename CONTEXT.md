@@ -81,13 +81,16 @@ _Avoid_: Full prior-PRD status soup in Phase A unless we explicitly add statuses
 A Buyer’s rental of one Listing through a lifecycle. One Order refers to one Listing.
 _Avoid_: Booking, trade, transaction (transaction reserved for money movement later)
 
-**Order status (Phase A)**:
-- **pending**: Order placed; not yet paid (simulated).
-- **paid**: Simulated payment recorded; waiting for both parties to confirm login.
-- **active**: Both Buyer and Seller have confirmed login; rental is considered in progress.
-- **completed**: Rental finished when the rental timer ends (Phase A: auto-complete at `ends_at`).
-- **cancelled**: Buyer may cancel only while **pending** (unpaid). After **paid**, only Manager force-cancel in Admin for testing. Phase A changes status only — no refund engine.
-_Avoid_: login_pushed, login_pushed_stuck, asset_verification, disputed, refunded (later phases unless we promote them); free-cancel windows and forfeit matrices (Phase B+)
+**Order status (Phase C)**:
+- **pending**: Order placed; not yet paid.
+- **paid**: Payment recorded; waiting for Seller to acknowledge.
+- **login_pushed**: Seller has acknowledged; Buyer can upload login QR and both parties confirm login.
+- **asset_verification**: Both parties confirmed login; 10-minute window where Buyer can report mismatch.
+- **active_rental**: Rental is in progress (renamed from Phase A `active`).
+- **completed**: Rental finished when the rental timer ends (auto-complete at `ends_at`).
+- **cancelled**: Buyer may cancel only while **pending**. After **paid**, only Manager force-cancel (with reason) or system timer auto-cancel. Money path depends on force-cancel reason.
+- **refunded**: Terminal state — all buyer-bound disbursements have been executed. "Refunded" means money is actually back.
+_Avoid_: `login_pushed_stuck` as a persisted status (computed property instead); disputed/resolved sub-FSM (deferred)
 
 **Rental duration**:
 Seller-set length of the rental in whole **days** on the Listing (copied onto the Order when placed). Phase A does not auto-calculate duration from game currency.
@@ -102,12 +105,33 @@ The rental fee amount (¥) charged to the Buyer for the Order. In Phase A the **
 _Avoid_: Price (alone — ambiguous with total), fee (ambiguous with platform fee), exchange-rate algorithm (out of Phase A)
 
 **Deposit**:
-An amount (¥) the Buyer is treated as putting down against misuse of the game account. In Phase A it is **displayed and included in the simulated pay total only** — no real hold, refund, forfeit, or manager disbursement.
+An amount (¥) the Buyer is treated as putting down against misuse of the game account. Must be within [1×, 5×] of rent (Phase C). Included in the pay total; returned via deposit_refund disbursement on completion, or included in full_refund on force-cancel.
 _Avoid_: Bond, escrow (Phase B language when rails exist), security deposit as a separate product type
 
-**Pay total (Phase A)**:
-Rent + Deposit. The single amount the simulated payment treats as “paid.”
-_Avoid_: Introducing handling fee or commission into Phase A totals
+**Pay total (Phase C)**:
+Rent + Handling fee amount + Deposit. The single amount the payment gateway charges. Handling fee and commission rates are invisible to buyers and sellers — only amounts where relevant are visible.
+_Avoid_: Exposing commission_rate or handling_fee_rate in API responses
+
+**Commission** (Phase C):
+A percentage of rent retained by the platform, configured per Offering. Snapshotted onto the Order at placement time. Deducted from the Seller's payout: `seller_payout = rent × (1 − commission_rate)`. Invisible to users.
+
+**Handling fee** (Phase C):
+A percentage of rent charged to the Buyer on top of rent, configured per Offering. Snapshotted onto the Order at placement time. Added to pay total: `pay_total = rent + handling_fee_amount + deposit`. Invisible to users (only the amount is visible).
+
+**Force-cancel reason** (Phase C):
+A fixed enum of 6 codes that determines the money path when a Manager force-cancels an order:
+- **buyer_fault**: Seller receives rent net commission + deposit (cancellation_payout_to_seller).
+- **seller_fault** / **mutual_agree** / **platform_error** / **safety_fraud**: Buyer receives full refund (rent + handling fee + deposit).
+- **other**: Rejected — money paths must never be ambiguous.
+
+**LoginQrAsset** (Phase C):
+An order-scoped QR code image uploaded by the Buyer after the Seller acknowledges. Backend-mediated upload (no signed URLs). Only one active QR per order; uploading a new one deactivates the old.
+
+**ListingReservation** (Phase C):
+A 15-minute hold on a Listing created when a Buyer places an order. Released (deleted) when the order is paid. Part of the safety rails alongside concurrency caps (max 2 active orders, max 1 pending order per Buyer).
+
+**Refunded** (Phase C):
+Terminal Order status. Entered from completed or cancelled after all buyer-bound disbursements (deposit_refund, full_refund) are executed. Seller-bound disbursements do not block this transition. The status is honest — "refunded" means money is actually back.
 
 **Simulated payment**:
 Recording that an Order is paid without calling WeChat/Alipay. No disbursement queue in Phase A.
