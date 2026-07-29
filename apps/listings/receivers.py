@@ -9,8 +9,9 @@ from apps.orders.signals import order_completed, order_force_cancelled, order_pa
 
 @receiver(order_paid)
 def handle_order_paid(sender, order, **kwargs):
-    """Mark listing rented and evict sibling pending orders."""
+    """Mark listing rented, evict sibling pending orders, release reservation."""
     from apps.orders.models import Order
+    from apps.listings.models import ListingReservation
 
     listing = Listing.objects.select_for_update().get(pk=order.listing_id)
     if listing.status == Listing.Status.ACTIVE:
@@ -25,6 +26,12 @@ def handle_order_paid(sender, order, **kwargs):
         status=Order.Status.CANCELLED,
         updated_at=now,
     )
+
+    # Release the buyer's reservation on this listing
+    ListingReservation.objects.filter(
+        listing=listing,
+        buyer_id=order.buyer_id,
+    ).delete()
 
 
 @receiver([order_completed, order_force_cancelled])

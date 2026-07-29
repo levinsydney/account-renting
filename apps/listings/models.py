@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
-from common.models import LifecycleModel
+from common.models import LifecycleModel, TimeStampedModel
 
 
 class Listing(LifecycleModel):
@@ -53,3 +53,29 @@ class Listing(LifecycleModel):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.status})"
+
+
+class ListingReservation(TimeStampedModel):
+    """15-minute hold on a listing created when a buyer places an order.
+
+    Released (deleted) when the order is paid. Expired reservations are
+    ignored on read — a beat task or check-on-read can sweep them.
+    """
+
+    listing = models.ForeignKey(
+        Listing,
+        on_delete=models.PROTECT,
+        related_name="reservations",
+    )
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="listing_reservations",
+    )
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Reservation #{self.pk} (listing={self.listing_id}, buyer={self.buyer_id})"
