@@ -373,6 +373,33 @@ class Order(LifecycleModel):
         )
         return self
 
+    @transaction.atomic
+    def mark_refunded(self) -> "Order":
+        """completed/cancelled -> refunded. Sets refunded_at.
+
+        Called by the disbursement_executed receiver after all buyer-bound
+        disbursements are executed. Idempotent if already refunded.
+        """
+        from apps.orders.errors import OrderTransitionError
+        from apps.orders.signals import order_refunded
+
+        order = Order.objects.select_for_update().get(pk=self.pk)
+        if order.status == Order.Status.REFUNDED:
+            self.refresh_from_db()
+            return self
+
+        if order.status not in (Order.Status.COMPLETED, Order.Status.CANCELLED):
+            raise OrderTransitionError(
+                f"Cannot mark order refunded from status={order.status}."
+            )
+
+        order.status = Order.Status.REFUNDED
+        order.refunded_at = timezone.now()
+        order.save(update_fields=["status", "refunded_at", "updated_at"])
+        self.refresh_from_db()
+        order_refunded.send(sender=self.__class__, order=self)
+        return self
+
 
 def _qr_upload_path(instance: "LoginQrAsset", filename: str) -> str:
     return f"login_qr/order_{instance.order_id}/{filename}"

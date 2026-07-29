@@ -71,6 +71,9 @@ def approve_and_execute_disbursement(*, disbursement: Disbursement) -> Disbursem
     d.status = Disbursement.Status.EXECUTED
     d.executed_at = timezone.now()
     d.save(update_fields=["status", "executed_at", "external_refund_id", "updated_at"])
+
+    from apps.payments.signals import disbursement_executed
+    disbursement_executed.send(sender=Disbursement, disbursement=d)
     return d
 
 
