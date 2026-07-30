@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { getAccessToken } from '../api/client';
-import { Order } from '../types';
+import type { Order } from '../types';
 
 interface UseOrderWebSocketOptions {
   orderId?: number;

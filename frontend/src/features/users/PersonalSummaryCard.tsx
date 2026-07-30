@@ -1,6 +1,6 @@
 import React from 'react';
 import { Wallet, ShoppingBag, Store, Tag } from 'lucide-react';
-import { PersonalSummary } from '../../types';
+import type { PersonalSummary } from '../../types';
 
 interface PersonalSummaryCardProps {
   summary: PersonalSummary;

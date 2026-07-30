@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Offering } from '../../types';
+import type { Offering } from '../../types';
 
 const listingSchema = z
   .object({

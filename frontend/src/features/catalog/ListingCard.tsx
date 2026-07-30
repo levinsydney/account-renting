@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, ShieldCheck, User } from 'lucide-react';
-import { Listing } from '../../types';
+import type { Listing } from '../../types';
 
 interface ListingCardProps {
   listing: Listing;
