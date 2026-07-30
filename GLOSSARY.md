@@ -52,14 +52,16 @@ All model names, field names, service interfaces, API serializers, and test suit
 
 ### Entities & Concepts
 - **Game**: Playable title stored as a catalog row.
-- **ServiceType**: Type of service offering (`account_rental`).
-- **Offering**: Junction pairing a Game and a ServiceType.
-- **Listing**: Seller offer under one Offering (`pending_review`, `active`, `rented`).
-- **Order**: Buyer's rental of one Listing (`pending`, `paid`, `active`, `completed`, `cancelled`).
+- **ServiceType** / **Hall**: Type of marketplace service (`account_rental`). Seller-facing “hall” = ServiceType code.
+- **Offering**: Manager-only junction pairing a Game and a ServiceType (availability + rates + optional schema override). Not a seller pick list label.
+- **Listing**: Seller offer under one Offering (`pending_review`, `active`, `rented`, …) with optional `attributes`.
+- **Publish schema**: Field defs on ServiceType/Game/Offering override; effective merge for validate-on-create.
+- **Listing attributes**: Seller-supplied dynamic values on a Listing, validated against publish schema.
+- **Order**: Buyer's rental of one Listing (Phase C FSM: pending → … → refunded).
 - **Rent**: Rental fee amount (¥).
 - **Deposit**: Security deposit amount (¥).
-- **Pay Total**: Rent + Deposit.
-- **Disbursement**: Money-out intent (`deposit_refund`, `seller_payout`, `full_refund`).
+- **Pay Total**: Rent + handling fee amount + Deposit (Phase C).
+- **Disbursement**: Money-out intent (`deposit_refund`, `seller_payout`, `full_refund`, …).
 
 ---
 
@@ -72,6 +74,7 @@ All model names, field names, service interfaces, API serializers, and test suit
 | `Booking`, `Trade`, `Transaction` | `Order` | `Order` captures the rental contract lifecycle |
 | `State`, `Phase`, `Stage` | `Status` | Standard Django convention enforced by `common.E001` |
 | `Bond`, `Escrow` | `Deposit` | Phase A/B uses `Deposit` snapshot on Order |
+| Seller “pick an Offering” | Game + Hall (ServiceType) | Offering is Manager matrix language; API resolves it |
 
 ---
 

@@ -15,6 +15,8 @@ class Game(TimeStampedModel):
     name = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
     attributes = models.JSONField(default=dict, blank=True)
+    # Publish form field defs (list of {key, label, type, required, ...})
+    listing_schema = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -24,12 +26,14 @@ class Game(TimeStampedModel):
 
 
 class ServiceType(TimeStampedModel):
-    """Kind of marketplace offering (e.g. account_rental)."""
+    """Kind of marketplace offering (e.g. account_rental). Hall for sellers."""
 
     code = models.SlugField(max_length=64, unique=True)
     name = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
     attributes = models.JSONField(default=dict, blank=True)
+    # Base publish form field defs for this hall
+    listing_schema = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["code"]
@@ -64,6 +68,8 @@ class Offering(TimeStampedModel):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))],
         help_text="Handling fee rate charged to buyer (0.05 = 5%). Added to pay total.",
     )
+    # Optional field-def overrides for this game×service pair (merged last)
+    listing_schema_override = models.JSONField(default=list, blank=True)
 
     class Meta:
         constraints = [

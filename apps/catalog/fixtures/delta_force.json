@@ -6,6 +6,16 @@
       "code": "account_rental",
       "name": "Account rental",
       "is_active": true,
+      "attributes": {},
+      "listing_schema": [
+        {
+          "key": "hav_coin",
+          "label": "哈夫币",
+          "type": "integer",
+          "required": false,
+          "min": 0
+        }
+      ],
       "created_at": "2026-07-13T00:00:00Z",
       "updated_at": "2026-07-13T00:00:00Z"
     }
@@ -17,6 +27,8 @@
       "slug": "delta_force",
       "name": "三角洲行动",
       "is_active": true,
+      "attributes": {},
+      "listing_schema": [],
       "created_at": "2026-07-13T00:00:00Z",
       "updated_at": "2026-07-13T00:00:00Z"
     }
@@ -29,6 +41,7 @@
       "service_type": 1,
       "is_active": true,
       "notes": "Phase A seed: 三角洲行动 × account rental",
+      "listing_schema_override": [],
       "created_at": "2026-07-13T00:00:00Z",
       "updated_at": "2026-07-13T00:00:00Z"
     }

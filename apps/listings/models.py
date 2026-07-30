@@ -41,6 +41,8 @@ class Listing(LifecycleModel):
         validators=[MinValueValidator(Decimal("0.00"))],
     )
     rental_days = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    # Seller-supplied dynamic fields validated against effective publish schema
+    attributes = models.JSONField(default=dict, blank=True)
     status = models.CharField(
         max_length=32,
         choices=Status.choices,

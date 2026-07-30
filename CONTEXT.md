@@ -46,17 +46,21 @@ _Avoid_: Hardcoding a single game name only in the frontend
 A kind of marketplace offering (e.g. **account rental**, later maybe companion/陪玩 or account trading). Stored as **data**. Different service types may need **different Order behavior** in code later.
 _Avoid_: Service (alone — ambiguous), “battery” as a domain word; use **service type**
 
-**Game–service offering** (junction):
-Which service types are available for which games (many-to-many). Example: 三角洲行动 × account rental. A Listing is always for **one** offering (one game + one service type). Phase A: Manager **CRUD in Django Admin** (create/update/disable games, service types, and which pairs are offered).
-_Avoid_: Assuming every new service type works with zero new code; schema builder UI in Phase A
+**Hall** (seller/product language):
+A publish surface identified by a **Service type** code (e.g. account rental hall = `account_rental`). Sellers pick a hall, then a Game; they do not pick an Offering.
+_Avoid_: Calling the hall an Offering
+
+**Game–service offering** (junction, **Manager-only** language):
+Which service types are available for which games (many-to-many). Example: 三角洲行动 × account rental. Internally a Listing always FK’s to one **Offering** (rates + matrix). Manager **CRUD in Django Admin** (enable/disable pairs, rates, schema override). Sellers never select `offering_id` as the primary publish key — the system resolves Offering from `(service_type, game_id)`.
+_Avoid_: Exposing Offering as seller UX; assuming every new service type gets Order FSM with zero code
 
 **Offering configuration**:
-Offering exists and is active or not; optional display name/notes. Game and ServiceType each have an `attributes` JSONField (default `{}`) for Admin-configurable metadata — e.g., `{"skins": ["Golden Camo", "Dark Matter"]}` on a game. No validation engine; the Manager types whatever keys/values apply.
-_Avoid_: Putting all config only in settings.py; full pricing engines (Phase B+)
+Offering: `is_active`, notes, commission/handling rates, optional `listing_schema_override`. Game and ServiceType each have catalog `attributes` JSON (metadata) and **`listing_schema`** (list of publish field defs). Effective publish schema = ServiceType ⊕ Game ⊕ Offering override (later layers win by field `key`).
+_Avoid_: Putting all config only in settings.py; visual form-builder product in early phases
 
-**Listing fields (Phase A)**:
-**Fixed common fields only**: title, description, rent, deposit, rental_days, plus FK to one Game–service offering (and Seller). No `attributes` field on Listing — game/service-type attributes are catalog metadata, not per-listing data.
-_Avoid_: Listing attributes / jsonschema-driven forms (later phase)
+**Listing fields**:
+**Common rental core**: title, description, rent, deposit, rental_days, seller, offering FK. **Dynamic bag**: `attributes` JSON validated against the effective publish schema for the listing’s Offering. Empty schema → no extra attributes required.
+_Avoid_: Putting pay/commission math in attributes; hard-coded per-game packages
 
 **Personal API (Phase A)**:
 Read-oriented REST for the **logged-in User’s own** home (“我的”): counts of their listings/orders, etc. Path language uses **personal** / **me**, not “dashboard.”
@@ -67,8 +71,12 @@ _Avoid_: Calling the user home panel a “dashboard”
 _Avoid_: Putting buyer/seller “我的” under `/dashboard/`; real-time WebSocket (poll/refresh only)
 
 **Listing**:
-A Seller-published offer under one **Game–service offering**, with price-related fields the platform displays.
+A Seller-published offer under one **Game–service offering** (internal), created via hall + Game, with rental money fields plus optional **attributes** for game/hall-specific facts.
 _Avoid_: Product, post, ad
+
+**Publish schema**:
+Manager-configured field definitions used to validate seller `attributes` on create. Merge precedence: **Offering override > Game > ServiceType**.
+_Avoid_: Client-only hard-coded forms per game with no server validation
 
 **Listing status (Phase A)**:
 - **pending_review**: Seller has submitted; not orderable until a Manager approves.
@@ -128,7 +136,7 @@ A fixed enum of 6 codes that determines the money path when a Manager force-canc
 An order-scoped QR code image uploaded by the Buyer after the Seller acknowledges. Backend-mediated upload (no signed URLs). Only one active QR per order; uploading a new one deactivates the old.
 
 **ListingReservation** (Phase C):
-A 15-minute hold on a Listing created when a Buyer places an order. Released (deleted) when the order is paid. Part of the safety rails alongside concurrency caps (max 2 active orders, max 1 pending order per Buyer).
+A 15-minute **exclusive** hold on a Listing created when a Buyer places an order. Another Buyer cannot place while the reservation is unexpired. Released on pay or buyer cancel of the pending order; expired reservations are swept (cancel pending + delete) by Celery or check-on-read. Part of the safety rails alongside concurrency caps (max 2 active orders, max 1 pending order per Buyer).
 
 **Refunded** (Phase C):
 Terminal Order status. Entered from completed or cancelled after all buyer-bound disbursements (deposit_refund, full_refund) are executed. Seller-bound disbursements do not block this transition. The status is honest — "refunded" means money is actually back.

@@ -31,22 +31,30 @@ class ListingListCreateView(APIView):
         serializer = ListingCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        try:
-            offering = Offering.objects.select_related("game", "service_type").get(
-                pk=data["offering_id"]
-            )
-        except Offering.DoesNotExist as exc:
-            raise ValidationError({"offering_id": "Offering not found."}) from exc
-        listing = create_listing(
+        kwargs = dict(
             seller=request.user,
-            offering=offering,
             title=data["title"],
             description=data.get("description", ""),
             rent=data["rent"],
             deposit=data["deposit"],
             rental_days=data["rental_days"],
+            attributes=data.get("attributes") or {},
         )
+        if data.get("game_id") is not None:
+            kwargs["game_id"] = data["game_id"]
+            kwargs["service_type"] = data.get("service_type") or "account_rental"
+        else:
+            # Deprecated bridge: offering_id → Offering instance
+            try:
+                offering = Offering.objects.select_related("game", "service_type").get(
+                    pk=data["offering_id"]
+                )
+            except Offering.DoesNotExist as exc:
+                raise ValidationError({"offering_id": "Offering not found."}) from exc
+            kwargs["offering"] = offering
+        listing = create_listing(**kwargs)
         return Response(ListingSerializer(listing).data, status=status.HTTP_201_CREATED)
+
 
 
 class ListingDetailView(RetrieveAPIView):

@@ -22,3 +22,18 @@ def active_offerings() -> QuerySet[Offering]:
         )
         .select_related("game", "service_type")
     )
+
+
+def games_for_service_type(service_type_code: str) -> QuerySet[Game]:
+    """Games with an active Offering for the given hall (service type code)."""
+    return (
+        Game.objects.filter(
+            is_active=True,
+            offerings__is_active=True,
+            offerings__service_type__code=service_type_code,
+            offerings__service_type__is_active=True,
+        )
+        .distinct()
+        .order_by("name")
+    )
+

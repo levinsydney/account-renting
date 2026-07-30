@@ -93,12 +93,10 @@ def test_create_rejects_inactive_offering(api_client, seller, offering) -> None:
 
 
 @pytest.mark.django_db
-def test_inactive_offering_error_is_fielded_under_offering_id(
+def test_inactive_matrix_error_is_fielded_under_game_id(
     api_client, seller, offering
 ) -> None:
-    # Pins the error-BODY shape: a ListingValidationError must surface under the
-    # "offering_id" key (via the DomainError handler), not under "detail". Uses the
-    # inactive-offering case because it passes the serializer and fails in the service.
+    # DomainError surfaces under game_id (seller-facing), not bare "detail".
     offering.is_active = False
     offering.save()
     _auth(api_client, seller)
@@ -109,8 +107,30 @@ def test_inactive_offering_error_is_fielded_under_offering_id(
     )
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     body = response.json()
-    assert "offering_id" in body
-    assert body["offering_id"] == ["Offering is not active."]
+    assert "game_id" in body
+    assert "not available" in body["game_id"][0].lower()
+
+
+@pytest.mark.django_db
+def test_create_listing_by_game_and_hall(api_client, seller, offering) -> None:
+    _auth(api_client, seller)
+    response = api_client.post(
+        reverse("listing-list-create"),
+        {
+            "game_id": offering.game_id,
+            "service_type": "account_rental",
+            "title": "Hall publish",
+            "description": "",
+            "rent": "10.00",
+            "deposit": "20.00",
+            "rental_days": 3,
+        },
+        format="json",
+    )
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.json()["status"] == Listing.Status.PENDING_REVIEW
+    assert Listing.objects.get(pk=response.json()["id"]).offering_id == offering.pk
+
 
 
 @pytest.mark.django_db

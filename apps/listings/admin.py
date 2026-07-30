@@ -26,8 +26,21 @@ class ListingAdmin(admin.ModelAdmin):
     )
     list_filter = ("status",)
     search_fields = ("title", "seller__username", "description")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "attributes")
     raw_id_fields = ("seller", "offering")
+    fields = (
+        "seller",
+        "offering",
+        "title",
+        "description",
+        "rent",
+        "deposit",
+        "rental_days",
+        "attributes",
+        "status",
+        "created_at",
+        "updated_at",
+    )
     actions = ("approve_selected", "reject_selected")
 
     @admin.action(description="Approve selected listings")
