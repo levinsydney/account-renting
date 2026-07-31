@@ -12,7 +12,8 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.disbursements import ensure_force_cancel_disbursements
+from apps.orders.settlement_recipes import SettlementRecipe
+from apps.payments.services.settlement import on_order_force_cancelled
 
 User = get_user_model()
 
@@ -69,7 +70,9 @@ def test_force_cancel_creates_full_refund(api_client) -> None:
 def test_force_cancel_full_refund_idempotent(api_client) -> None:
     order = _paid_order(api_client)
     order.force_cancel("seller_fault")
-    ensure_force_cancel_disbursements(order=order, reason="seller_fault")
+    on_order_force_cancelled(
+        order=order, recipe=SettlementRecipe.FULL_REFUND_TO_BUYER.value
+    )
     assert (
         Disbursement.objects.filter(
             order=order, type=Disbursement.Type.FULL_REFUND
@@ -106,6 +109,8 @@ def test_no_disbursement_without_successful_payment(api_client) -> None:
     # Simulate never-paid cancelled path: set cancelled without force-cancel service
     Order.objects.filter(pk=order.pk).update(status=Order.Status.CANCELLED)
     order.refresh_from_db()
-    result = ensure_force_cancel_disbursements(order=order, reason="seller_fault")
+    result = on_order_force_cancelled(
+        order=order, recipe=SettlementRecipe.FULL_REFUND_TO_BUYER.value
+    )
     assert result is None
     assert not Disbursement.objects.filter(order=order).exists()

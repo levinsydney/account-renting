@@ -15,7 +15,7 @@ from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
-from apps.payments.services.execute_disbursement import approve_and_execute_disbursement
+from apps.payments.services.settlement import execute
 from apps.users.services.wallet import get_or_create_profile
 
 User = get_user_model()
@@ -121,7 +121,7 @@ def test_executing_deposit_refund_triggers_refunded(api_client, offering) -> Non
     deposit_refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.DEPOSIT_REFUND
     )
-    approve_and_execute_disbursement(disbursement=deposit_refund)
+    execute(disbursement=deposit_refund)
     order.refresh_from_db()
     assert order.status == Order.Status.REFUNDED
 
@@ -135,7 +135,7 @@ def test_executing_seller_payout_does_not_trigger_refunded(
     seller_payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
-    approve_and_execute_disbursement(disbursement=seller_payout)
+    execute(disbursement=seller_payout)
     order.refresh_from_db()
     assert order.status == Order.Status.COMPLETED  # Still completed
 
@@ -149,7 +149,7 @@ def test_refunded_not_blocked_by_unexecuted_seller_payout(
     deposit_refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.DEPOSIT_REFUND
     )
-    approve_and_execute_disbursement(disbursement=deposit_refund)
+    execute(disbursement=deposit_refund)
     order.refresh_from_db()
     assert order.status == Order.Status.REFUNDED
     # seller_payout still pending
@@ -167,7 +167,7 @@ def test_executing_full_refund_triggers_refunded(api_client, offering) -> None:
     full_refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.FULL_REFUND
     )
-    approve_and_execute_disbursement(disbursement=full_refund)
+    execute(disbursement=full_refund)
     order.refresh_from_db()
     assert order.status == Order.Status.REFUNDED
 
@@ -180,6 +180,6 @@ def test_buyer_fault_no_refund_transition(api_client, offering) -> None:
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.CANCELLATION_PAYOUT_TO_SELLER
     )
-    approve_and_execute_disbursement(disbursement=payout)
+    execute(disbursement=payout)
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED  # Not refunded

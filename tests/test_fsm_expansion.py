@@ -224,6 +224,17 @@ def test_report_mismatch_cancels_and_refunds(
 
 
 @pytest.mark.django_db
+def test_report_mismatch_persists_force_cancel_reason(
+    api_client, buyer, seller, offering
+) -> None:
+    """Asset mismatch is seller_fault; reason must be stored on the order."""
+    order = _asset_verification_order(api_client, buyer, seller, offering)
+    order.report_asset_mismatch(buyer)
+    order.refresh_from_db()
+    assert order.force_cancel_reason == Order.ForceCancelReason.SELLER_FAULT
+
+
+@pytest.mark.django_db
 def test_report_mismatch_releases_listing(
     api_client, buyer, seller, offering
 ) -> None:
@@ -297,6 +308,59 @@ def test_force_cancel_on_pending_fails(api_client, buyer, seller, offering) -> N
     order = Order.objects.get(pk=order_id)
     with pytest.raises(OrderForceCancelError):
         order.force_cancel("seller_fault")
+
+
+# ── is_login_stuck computed property ───────────────────────────────
+
+
+@pytest.mark.django_db
+def test_is_login_stuck_false_before_deadline(
+    api_client, buyer, seller, offering
+) -> None:
+    order = _login_pushed_order(api_client, buyer, seller, offering)
+    assert order.is_login_stuck is False
+
+
+@pytest.mark.django_db
+def test_is_login_stuck_true_after_deadline(
+    api_client, buyer, seller, offering
+) -> None:
+    order = _login_pushed_order(api_client, buyer, seller, offering)
+    Order.objects.filter(pk=order.pk).update(
+        login_deadline_at=timezone.now() - timedelta(minutes=1),
+    )
+    order.refresh_from_db()
+    assert order.is_login_stuck is True
+
+
+@pytest.mark.django_db
+def test_is_login_stuck_false_when_not_login_pushed(
+    api_client, buyer, seller, offering
+) -> None:
+    order = _paid_order(api_client, buyer, seller, offering)
+    Order.objects.filter(pk=order.pk).update(
+        login_deadline_at=timezone.now() - timedelta(minutes=1),
+    )
+    order.refresh_from_db()
+    assert order.is_login_stuck is False
+
+
+# ── order detail exposes refunded_at / force_cancel_reason ─────────
+
+
+@pytest.mark.django_db
+def test_order_detail_includes_refunded_at_and_force_cancel_reason(
+    api_client, buyer, seller, offering
+) -> None:
+    order = _asset_verification_order(api_client, buyer, seller, offering)
+    order.report_asset_mismatch(buyer)
+    api_client.force_authenticate(user=buyer)
+    resp = api_client.get(reverse("order-detail", args=[order.id]))
+    assert resp.status_code == status.HTTP_200_OK
+    body = resp.json()
+    assert "force_cancel_reason" in body
+    assert body["force_cancel_reason"] == Order.ForceCancelReason.SELLER_FAULT
+    assert "refunded_at" in body
 
 
 # ── complete on active_rental ──────────────────────────────────────
@@ -377,7 +441,8 @@ def test_upload_qr_seller_forbidden(api_client, buyer, seller, offering) -> None
         {"image": SimpleUploadedFile("qr.jpg", _jpeg_bytes(), content_type="image/jpeg")},
         format="multipart",
     )
-    assert resp.status_code == status.HTTP_404_NOT_FOUND
+    # Domain: only buyer may upload (403 via DomainError.forbidden)
+    assert resp.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.django_db

@@ -1,6 +1,6 @@
-# Account Renting — Backend
+# Account Renting
 
-Django + DRF marketplace API for **game account rental** (三角洲行动 first).
+Django + DRF marketplace API for **game account rental** (三角洲行动 first), plus a **thin React client**.
 
 | Doc | Purpose |
 |-----|---------|
@@ -8,7 +8,8 @@ Django + DRF marketplace API for **game account rental** (三角洲行动 first)
 | [`CONTEXT.md`](CONTEXT.md) | Domain glossary & model conventions |
 | [`docs/prd-phase-a.md`](docs/prd-phase-a.md) | Learning MVP (lifecycle, no real rails) |
 | [`docs/prd-phase-b.md`](docs/prd-phase-b.md) | Money rails (Fake gateway, disbursements, provider placeholders) |
-| [`.scratch/phase-a/`](.scratch/phase-a/), [`.scratch/phase-b/`](.scratch/phase-b/) | Tickets |
+| [`docs/prd-phase-c.md`](docs/prd-phase-c.md) | Core rental lifecycle (FSM, pricing, timers, safety rails) |
+| [`.scratch/phase-a/`](.scratch/phase-a/), [`.scratch/phase-b/`](.scratch/phase-b/), [`.scratch/phase-c/`](.scratch/phase-c/) | Tickets |
 
 
 ## Requirements
@@ -33,6 +34,16 @@ python manage.py runserver
 - Admin: http://127.0.0.1:8000/admin/
 
 Settings: `config.settings.local` (dev), `config.settings.test` (pytest), `config.settings.base` (shared).
+
+### Thin client (frontend)
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://127.0.0.1:5173 — proxies /api → :8000
+```
+
+See [`frontend/README.md`](frontend/README.md) for click-through smoke (register → list → pay Fake → ack → QR → confirm; Manager in Admin).
 
 ## Auth
 
@@ -70,19 +81,29 @@ python manage.py loaddata delta_force   # 三角洲行动 × account_rental
 
 **Manager:** Admin → approve/reject listings.
 
-## Orders (rental lifecycle)
+## Orders (rental lifecycle — Phase C)
+
+Happy path: `pending → paid → login_pushed → asset_verification → active_rental → completed → refunded`.
 
 | Method | Path | Notes |
 |--------|------|--------|
-| POST | `/api/v1/orders/` | `{ "listing_id" }` → `pending` |
-| GET | `/api/v1/orders/mine/`, `/orders/<id>/` | Participants |
-| POST | `/api/v1/orders/<id>/cancel/` | Buyer, **pending only** |
-| POST | `/api/v1/orders/<id>/confirm-login/` | Buyer **and** seller after paid → `active` |
+| POST | `/api/v1/orders/` | `{ "listing_id" }` → `pending` + 15-min exclusive reservation |
+| GET | `/api/v1/orders/mine/`, `/orders/<id>/` | Participants; includes `login_qr_url`, `force_cancel_reason`, `refunded_at` |
+| POST | `/api/v1/orders/<id>/cancel/` | Buyer, **pending only** (releases reservation) |
+| POST | `/api/v1/orders/<id>/acknowledge/` | Seller, `paid → login_pushed` |
+| POST | `/api/v1/orders/<id>/login-qr/` | Buyer multipart QR upload (`login_pushed` only) |
+| POST | `/api/v1/orders/<id>/confirm-login/` | Buyer **and** seller on `login_pushed` → dual confirm → `asset_verification` |
+| POST | `/api/v1/orders/<id>/report-asset-mismatch/` | Buyer during verification → cancel + full refund |
 
-**Complete:** when `ends_at` passed → `completed`, listing free; creates Disbursements.  
+**Pay total** = rent + handling fee + deposit. Commission/handling **rates** are not exposed in API.
+
+**Timers (Celery Beat + Redis):** seller-ack 30m, login 1h, auto-confirm 15m, asset-verification 10m, expired reservations 1m.
+
+**Complete:** when `ends_at` passed → `completed`; creates Disbursements (`deposit_refund`, `seller_payout` net commission).  
 Also: `python manage.py complete_expired_orders` or GET order detail (check-on-read).
 
-**Force-cancel:** Admin → Orders → force-cancel (frees listing + `full_refund` disbursement if paid).
+**Force-cancel:** Admin → Orders → force-cancel **with reason** (money path by reason).  
+**Start rental:** Admin → Orders → start rental (`asset_verification → active_rental`).
 
 ---
 
@@ -100,11 +121,11 @@ pending order
 
 | Method | Path | Notes |
 |--------|------|--------|
-| POST | `/api/v1/orders/{id}/payments/` | Buyer; amount = rent + deposit |
+| POST | `/api/v1/orders/{id}/payments/` | Buyer; amount = rent + handling fee + deposit |
 | GET | `/api/v1/payments/{id}/` | Poll status |
 | POST | `/api/v1/payments/fake/webhook/` | Body: `{ "payment_id": N }` or `{ "external_id": "…" }`. If `FAKE_PAYMENT_WEBHOOK_SECRET` is set, send `X-Fake-Payment-Secret`. |
 
-On success: order `paid`, `ends_at`, listing `rented`, sibling pendings cancelled (first-pay-wins).
+On success: order `paid`, `ends_at`, listing `rented`, reservation released; race-sibling pendings cancelled.
 
 ### Deprecated: one-shot pay
 
@@ -123,9 +144,11 @@ After **paid**, money-out needs Manager approval (not auto).
 
 | When | Disbursements created |
 |------|------------------------|
-| Order `completed` | `deposit_refund` (buyer), `seller_payout` (seller) — `pending_approval` |
-| Admin force-cancel paid/active | `full_refund` (rent+deposit → buyer) — `pending_approval` |
+| Order `completed` | `deposit_refund` (buyer), `seller_payout` (rent net commission → seller) — `pending_approval` |
+| Force-cancel `seller_fault` / `mutual_agree` / `platform_error` / `safety_fraud` | `full_refund` (rent + fee + deposit → buyer) |
+| Force-cancel `buyer_fault` | `cancellation_payout_to_seller` (rent net commission + deposit → seller wallet) |
 
+After all buyer-bound disbursements are executed, order → `refunded`.
 **Admin → Disbursements:**
 
 - **Approve and execute** — refunds via gateway (Fake); `seller_payout` credits `UserProfile.balance`
@@ -182,7 +205,8 @@ pytest
 | `apps/payments` | Gateways, Payment, Disbursement |
 | `apps/dashboard` | Reserved (Manager monitor; Admin used for now) |
 | `common/` | Shared helpers |
+| `frontend/` | Thin React SPA (poll order page; no WebSocket) |
 
 ## Out of scope (still)
 
-Live WeChat/Alipay SDKs, chat, CS, WebSocket, in-app QR, dynamic listing attributes, commission/handling fee, withdraw-to-bank.
+Live WeChat/Alipay SDKs, chat, CS, WebSocket, withdraw-to-bank, Manager SPA.

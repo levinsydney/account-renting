@@ -4,7 +4,12 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from apps.listings.models import Listing
-from apps.orders.signals import order_completed, order_force_cancelled, order_paid
+from apps.orders.signals import (
+    order_cancelled,
+    order_completed,
+    order_force_cancelled,
+    order_paid,
+)
 
 
 @receiver(order_paid)
@@ -30,6 +35,17 @@ def handle_order_paid(sender, order, **kwargs):
     # Release the buyer's reservation on this listing
     ListingReservation.objects.filter(
         listing=listing,
+        buyer_id=order.buyer_id,
+    ).delete()
+
+
+@receiver(order_cancelled)
+def handle_order_cancelled_release_reservation(sender, order, **kwargs):
+    """Release listing reservation when buyer cancels a pending order."""
+    from apps.listings.models import ListingReservation
+
+    ListingReservation.objects.filter(
+        listing_id=order.listing_id,
         buyer_id=order.buyer_id,
     ).delete()
 

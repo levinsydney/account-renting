@@ -30,3 +30,8 @@ The Celery tasks are **thin orchestration** — they query for due orders and ca
 - Timer tasks are idempotent: they re-check the database with `select_for_update()` and skip orders that have already transitioned.
 - If Celery is down, passive transitions still work (check-on-read), but active deadlines are delayed until Celery recovers.
 - The beat schedule intervals (2–5 min) mean deadlines fire within that window of their actual expiry, not exactly on time.
+
+## Addendum — deadline policy locality
+
+Durations, due-querysets, and enforcement live in `apps/orders/deadline_policy.py`. Celery tasks and `complete_expired_orders` are thin adapters. Changing a timeout (e.g. seller-ack 30m) is one module edit — not a hunt across `tasks.py`, `models.mark_as_paid`, and `place_order`.
+

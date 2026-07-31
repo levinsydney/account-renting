@@ -16,11 +16,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.execute_disbursement import (
-    DisbursementError,
-    approve_and_execute_disbursement,
-    reject_disbursement,
-)
+from apps.payments.services.settlement import SettlementError, execute, reject
 from apps.users.services.wallet import get_or_create_profile
 
 User = get_user_model()
@@ -72,7 +68,7 @@ def test_execute_seller_payout_credits_balance(api_client) -> None:
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
-    approve_and_execute_disbursement(disbursement=payout)
+    execute(disbursement=payout)
     payout.refresh_from_db()
     assert payout.status == Disbursement.Status.EXECUTED
     assert payout.executed_at is not None
@@ -92,7 +88,7 @@ def test_execute_deposit_refund_via_gateway(api_client) -> None:
     refund = Disbursement.objects.get(
         order=order, type=Disbursement.Type.DEPOSIT_REFUND
     )
-    approve_and_execute_disbursement(disbursement=refund)
+    execute(disbursement=refund)
     refund.refresh_from_db()
     assert refund.status == Disbursement.Status.EXECUTED
     assert refund.external_refund_id.startswith("fake_rf_")
@@ -103,7 +99,7 @@ def test_execute_full_refund_after_force_cancel(api_client) -> None:
     order = _paid_order(api_client)
     order.force_cancel("seller_fault")
     full = Disbursement.objects.get(order=order, type=Disbursement.Type.FULL_REFUND)
-    approve_and_execute_disbursement(disbursement=full)
+    execute(disbursement=full)
     full.refresh_from_db()
     assert full.status == Disbursement.Status.EXECUTED
     assert full.amount == order.rent + order.handling_fee_amount + order.deposit
@@ -120,7 +116,7 @@ def test_reject_pending_disbursement(api_client) -> None:
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
-    reject_disbursement(disbursement=payout, reason="dispute")
+    reject(disbursement=payout, reason="dispute")
     payout.refresh_from_db()
     assert payout.status == Disbursement.Status.REJECTED
     assert payout.rejection_reason == "dispute"
@@ -138,8 +134,8 @@ def test_execute_idempotent(api_client) -> None:
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
-    approve_and_execute_disbursement(disbursement=payout)
-    approve_and_execute_disbursement(disbursement=payout)
+    execute(disbursement=payout)
+    execute(disbursement=payout)
     assert get_or_create_profile(user=order.seller).balance == (
         order.rent * (Decimal("1") - order.commission_rate)
     )
@@ -156,6 +152,6 @@ def test_cannot_reject_executed(api_client) -> None:
     payout = Disbursement.objects.get(
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
-    approve_and_execute_disbursement(disbursement=payout)
-    with pytest.raises(DisbursementError):
-        reject_disbursement(disbursement=payout)
+    execute(disbursement=payout)
+    with pytest.raises(SettlementError):
+        reject(disbursement=payout)

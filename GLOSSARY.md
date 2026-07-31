@@ -1,8 +1,11 @@
 # Ubiquitous Language & Domain Glossary
 
-This file serves as the **Domain-Driven Design (DDD) Ubiquitous Language** reference for the Game Account Rental Marketplace codebase. 
+Concise **ubiquitous language** for the game account rental marketplace.
 
-All model names, field names, service interfaces, API serializers, and test suites MUST adhere strictly to these terms.
+All model names, field names, service interfaces, API serializers, and tests MUST use these terms.
+
+Longer definitions, operational playbooks, and model conventions: [CONTEXT.md](CONTEXT.md).  
+Expanded tables + DDD scorecard: [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md).
 
 ---
 
@@ -10,73 +13,181 @@ All model names, field names, service interfaces, API serializers, and test suit
 
 ```
 +-----------------------------------------------------------------------------------+
-| Catalog Context                                                                   |
-| - Game (playable title)                                                           |
-| - ServiceType (account_rental, etc.)                                              |
-| - Offering (Game x ServiceType junction)                                          |
+| Catalog                                                                           |
+| - Game, ServiceType (Hall code), Offering (Game × ServiceType)                    |
+| - Publish schema (ServiceType ⊕ Game ⊕ Offering override)                         |
 +-----------------------------------------------------------------------------------+
                                          |
                                          v
 +-----------------------------------------------------------------------------------+
-| Listings Context                                                                  |
-| - Listing (published rental offer under an Offering by a Seller)                  |
-| - Status: pending_review -> active -> rented -> rejected                          |
+| Listings                                                                          |
+| - Listing (Seller offer under one Offering)                                       |
+| - Status: pending_review → active → rented (also rejected, archived)              |
+| - ListingReservation (short exclusive hold on place)                              |
 +-----------------------------------------------------------------------------------+
                                          |
                                          v
 +-----------------------------------------------------------------------------------+
-| Orders Context                                                                    |
-| - Order (rental agreement for one Listing between Buyer and Seller)               |
-| - Status: pending -> paid -> active -> completed / cancelled                      |
-| - Snapshots: rent, deposit, rental_days, paid_at, ends_at                         |
+| Orders                                                                            |
+| - Order (Buyer rental of one Listing)                                             |
+| - Status: pending → paid → login_pushed → asset_verification → active_rental      |
+|           → completed | cancelled | refunded                                      |
+| - Snapshots: rent, deposit, rental_days, fees/rates, paid_at, ends_at             |
+| - Force-cancel reason → Settlement recipe (Order owns the map)                    |
+| - Deadline policy, Login QR asset                                                 |
 +-----------------------------------------------------------------------------------+
                                          |
                                          v
 +-----------------------------------------------------------------------------------+
-| Payments & Settlement Context                                                     |
-| - Payment (inbound payment attempt via provider fake/alipay/wechat)               |
-| - Disbursement (money-out intent: deposit_refund, seller_payout, full_refund)     |
-| - Status: pending_approval -> approved -> executed / rejected                     |
+| Payments & Settlement                                                             |
+| - Payment (inbound charge attempt: fake / alipay / wechat)                        |
+| - Settlement (money-out module: queue / execute / reject / mark refunded)         |
+| - Disbursement (money-out intent record)                                          |
+| - Disbursement status: pending_approval → approved → executed | rejected | failed |
 +-----------------------------------------------------------------------------------+
 ```
 
----
-
-## 2. Ubiquitous Terms & Domain Roles
-
-### Roles
-- **User**: Logged-in person on the platform. Can act as both Buyer and Seller on different orders. *(Forbidden: Account, Customer)*.
-- **Seller**: User who publishes a Listing for a game account they control. *(Forbidden: Owner, Landlord)*.
-- **Buyer**: User who places and pays for a rental Order on someone else's Listing. *(Forbidden: Renter, Tenant)*.
-- **Manager**: Platform operator managing listings, approval, and disbursements via Admin. *(Forbidden: CS, Admin)*.
-
-### Entities & Concepts
-- **Game**: Playable title stored as a catalog row.
-- **ServiceType** / **Hall**: Type of marketplace service (`account_rental`). Seller-facing “hall” = ServiceType code.
-- **Offering**: Manager-only junction pairing a Game and a ServiceType (availability + rates + optional schema override). Not a seller pick list label.
-- **Listing**: Seller offer under one Offering (`pending_review`, `active`, `rented`, …) with optional `attributes`.
-- **Publish schema**: Field defs on ServiceType/Game/Offering override; effective merge for validate-on-create.
-- **Listing attributes**: Seller-supplied dynamic values on a Listing, validated against publish schema.
-- **Order**: Buyer's rental of one Listing (Phase C FSM: pending → … → refunded).
-- **Rent**: Rental fee amount (¥).
-- **Deposit**: Security deposit amount (¥).
-- **Pay Total**: Rent + handling fee amount + Deposit (Phase C).
-- **Disbursement**: Money-out intent (`deposit_refund`, `seller_payout`, `full_refund`, …).
+Cross-cutting: **Users** (identity, wallet balance, personal summary). Roles Buyer/Seller are per Order, not User subtypes.
 
 ---
 
-## 3. Forbidden Terminology Matrix
+## 2. Roles
 
-| Forbidden Alias | Ubiquitous Domain Term | Reason |
+| Term | Definition | Forbidden aliases |
 | :--- | :--- | :--- |
-| `Customer` | `User` | Overloaded; users play both roles (Buyer/Seller) |
-| `Ad`, `Post`, `Product` | `Listing` | `Listing` specifically represents market availability |
-| `Booking`, `Trade`, `Transaction` | `Order` | `Order` captures the rental contract lifecycle |
-| `State`, `Phase`, `Stage` | `Status` | Standard Django convention enforced by `common.E001` |
-| `Bond`, `Escrow` | `Deposit` | Phase A/B uses `Deposit` snapshot on Order |
-| Seller “pick an Offering” | Game + Hall (ServiceType) | Offering is Manager matrix language; API resolves it |
+| **User** | Logged-in person; may be Buyer and Seller on different Orders. | Customer; Account (identity sense) |
+| **Buyer** | User who places and pays for a rental Order. | Renter, Tenant |
+| **Seller** | User who publishes a Listing and fulfills the rental. | Owner, Landlord |
+| **Manager** | Staff User who approves listings, force-cancels, executes disbursements. | CS (future distinct role); Admin (the tool, not the role) |
+| **CS** | Future dispute/login-mediation role; not a product role today. | Treating CS ≡ Manager |
+
+**Account:** say **User** for platform identity; say **game account** for the rented asset. Never bare “account” in domain docs without a qualifier.
 
 ---
 
-## 4. Reference
-Detailed domain conventions and operational playbooks are maintained in [CONTEXT.md](file:///Users/levi/Desktop/account-renting/CONTEXT.md).
+## 3. Catalog
+
+| Term | Definition |
+| :--- | :--- |
+| **Game** | Playable title as a catalog row (not a per-game codebase). |
+| **Service type** | Kind of marketplace service (e.g. `account_rental`). |
+| **Hall** | Seller/product name for a publish surface = Service type code. |
+| **Offering** | Manager-only junction: Game × Service type (rates, availability, optional schema override). Not a seller pick-list label. |
+| **Publish schema** | Field defs merged ServiceType ⊕ Game ⊕ Offering override; validates Listing attributes on create. |
+
+Sellers publish with **Hall + Game**; the API resolves the **Offering**.
+
+---
+
+## 4. Listings
+
+| Term | Definition |
+| :--- | :--- |
+| **Listing** | Seller offer under one Offering: common fields (title, rent, deposit, rental_days) + optional **attributes**. |
+| **Listing status** | `pending_review` → `active` → `rented` (also `rejected`, `archived`). |
+| **Listing attributes** | Seller dynamic bag validated against publish schema. |
+| **Listing reservation** | Short exclusive hold when a Buyer places a pending Order; released on pay, cancel, or expiry. |
+
+**Listing `active` ≠ Order `active_rental`.** Always qualify.
+
+---
+
+## 5. Orders
+
+| Term | Definition |
+| :--- | :--- |
+| **Order** | Buyer’s rental of exactly one Listing through a lifecycle. |
+| **Order status** | See path below. |
+| **Rent** | Rental fee (¥), snapshotted at place. |
+| **Deposit** | Security amount (¥) against misuse of the game account; part of pay total. |
+| **Handling fee** | Platform fee amount to Buyer on top of rent (rate from Offering, snapshotted). |
+| **Commission** | Platform share of rent retained from Seller payout (rate from Offering, snapshotted). |
+| **Pay total** | `rent + handling_fee_amount + deposit` — single gateway charge. |
+| **ends_at** | When the Order should auto-complete (rental clock; set at paid). |
+| **Force-cancel reason** | Fixed blame enum on Manager force-cancel (audit). Not a disbursement type. |
+| **Settlement recipe** | Order-emitted force-cancel money intent only (see §6). |
+| **Login QR asset** | Order-scoped QR image uploaded by Buyer after seller acknowledge. |
+| **Deadline policy** | Single place for Order timer durations and overdue rules. |
+
+### Order status (Phase C)
+
+| Status | Meaning |
+| :--- | :--- |
+| `pending` | Placed; not paid. Buyer may cancel. |
+| `paid` | Payment succeeded; waiting for Seller acknowledge. |
+| `login_pushed` | Seller acknowledged; Buyer uploads QR; both confirm login. |
+| `asset_verification` | Both confirmed login; short window for mismatch report. |
+| `active_rental` | Rental in progress (legacy name was `active` — do not use). |
+| `completed` | Rental finished (e.g. auto-complete at `ends_at`). |
+| `cancelled` | Terminal cancel (buyer pending-cancel, Manager force-cancel, or timer). |
+| `refunded` | Terminal; buyer-bound disbursements **executed** (money actually back). |
+
+Computed (not persisted): **login stuck** = `login_pushed` past `login_deadline_at`.
+
+### Force-cancel reason → Settlement recipe
+
+| Force-cancel reason | Settlement recipe |
+| :--- | :--- |
+| `buyer_fault` | `cancellation_payout_to_seller` |
+| `seller_fault`, `mutual_agree`, `platform_error`, `safety_fraud` | `full_refund_to_buyer` |
+| `other` | **Rejected** — money path must never be ambiguous |
+
+Order owns the map. Settlement never re-interprets blame codes.
+
+---
+
+## 6. Money
+
+| Term | Definition |
+| :--- | :--- |
+| **Payment** | Inbound payment attempt for an Order (provider + amount + status). |
+| **Settlement** | Money-out module: queue Disbursements, Manager execute/reject, honesty of Order `refunded`. Does not own checkout or mark-as-paid. |
+| **Disbursement** | Money-out intent record; Manager approves before execute. |
+| **Settlement recipe** | Force-cancel money intent only: `full_refund_to_buyer` \| `cancellation_payout_to_seller`. Completion is a separate Settlement path (not a recipe). |
+
+### Disbursement types
+
+| Type | When | Recipient |
+| :--- | :--- | :--- |
+| `deposit_refund` | Completion | Buyer |
+| `seller_payout` | Completion | Seller (rent × (1 − commission_rate)) |
+| `full_refund` | Force-cancel recipe full refund | Buyer (rent + handling + deposit) |
+| `cancellation_payout_to_seller` | Force-cancel recipe buyer fault | Seller (rent net commission + deposit) |
+
+### Disbursement status
+
+`pending_approval` → `approved` → `executed` (also `rejected`, `failed`).
+
+**Refunded honesty:** Order becomes `refunded` only after buyer-bound disbursements (`deposit_refund`, `full_refund`) are **executed**. Seller-bound payouts do not block `refunded`.
+
+---
+
+## 7. Forbidden Terminology Matrix
+
+| Forbidden alias | Use instead | Reason |
+| :--- | :--- | :--- |
+| `Customer` | `User` (or Buyer/Seller role) | Users play both roles |
+| `Account` (identity) | `User` | Collides with game account |
+| `Ad`, `Post`, `Product` | `Listing` | Market availability offer |
+| `Booking`, `Trade`, `Transaction` (as Order) | `Order` | Rental contract lifecycle |
+| `State`, `Phase`, `Stage` | `Status` | Enforced by `common.E001` |
+| `Bond`, `Escrow` (as Deposit) | `Deposit` | Current product language |
+| `active` (as Order status) | `active_rental` | Phase C rename |
+| `login_pushed_stuck` (persisted) | computed `is_login_stuck` | Not a status row |
+| Seller “pick an Offering” | Hall + Game | Offering is Manager matrix language |
+| Buyer/Seller “dashboard” | personal / me | Dashboard reserved for Manager monitor language |
+| Reason as money type | Force-cancel reason + Settlement recipe | Blame ≠ money path |
+| Payment for money-out | Settlement / Disbursement | Inbound vs outbound |
+
+Django `transaction.atomic` is infrastructure, not a domain entity named Transaction.
+
+---
+
+## 8. Reference
+
+| Doc | Role |
+| :--- | :--- |
+| [CONTEXT.md](CONTEXT.md) | Full domain language, conventions, playbooks |
+| [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md) | Expanded UL tables, relationships, DDD scorecard |
+| [docs/adr/](docs/adr/) | Architecture decisions (timers, Settlement, publish schema, …) |
+| `common/checks.py` | Automated naming / related-name / alias guardrails |

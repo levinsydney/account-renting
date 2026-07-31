@@ -130,18 +130,27 @@ def test_full_order_happy_path(active_listing, buyer1, seller) -> None:
 
 @pytest.mark.django_db
 def test_sibling_orders_cancellation_on_payment(active_listing, buyer1, buyer2) -> None:
-    """Paying one order must cancel sibling pending orders for the same listing."""
+    """Paying one order cancels race-sibling pending rows for the same listing."""
+    from apps.orders.errors import OrderValidationError
+
     order1 = place_order(buyer=buyer1, listing=active_listing)
-    order2 = place_order(buyer=buyer2, listing=active_listing)
+    # Exclusive reservation blocks place_order for buyer2
+    with pytest.raises(OrderValidationError, match="temporarily reserved"):
+        place_order(buyer=buyer2, listing=active_listing)
 
-    assert order1.status == Order.Status.PENDING
-    assert order2.status == Order.Status.PENDING
+    # Race sibling (ORM insert outside place_order)
+    order2 = Order.objects.create(
+        listing=active_listing,
+        buyer=buyer2,
+        seller=active_listing.seller,
+        rent=active_listing.rent,
+        deposit=active_listing.deposit,
+        rental_days=active_listing.rental_days,
+        status=Order.Status.PENDING,
+    )
 
-    # Pay order1
     order1.mark_as_paid()
     assert order1.status == Order.Status.PAID
-
-    # Verify order2 was cancelled by signal
     order2.refresh_from_db()
     assert order2.status == Order.Status.CANCELLED
 
@@ -150,24 +159,23 @@ def test_sibling_orders_cancellation_on_payment(active_listing, buyer1, buyer2) 
 def test_invalid_order_pay_scenarios(active_listing, buyer1, buyer2) -> None:
     """Test invalid payment state transitions."""
     order1 = place_order(buyer=buyer1, listing=active_listing)
-    order2 = place_order(buyer=buyer2, listing=active_listing)
 
-    # Cancel order1
+    # Cancel order1 (releases reservation)
     order1.cancel(actor=buyer1)
 
     # Cannot pay cancelled order
     with pytest.raises(OrderPayError, match="Cannot mark order paid from status=cancelled"):
         order1.mark_as_paid()
 
-    # Pay order2
+    # Second buyer can place after reservation released
+    order2 = place_order(buyer=buyer2, listing=active_listing)
     order2.mark_as_paid()
 
-    # Cannot pay order2 again if listing is already rented (though mark_as_paid is idempotent for order2 itself)
+    # Idempotent re-pay
     same_order = order2.mark_as_paid()
     assert same_order.status == Order.Status.PAID
 
     # If another pending order existed on a rented listing, paying it fails
-    # Force an order in PENDING status while listing is RENTED
     active_listing.status = Listing.Status.RENTED
     active_listing.save()
 

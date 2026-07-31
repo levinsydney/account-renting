@@ -155,5 +155,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.orders.tasks.process_asset_verification_expiry",
         "schedule": 120.0,  # every 2 minutes
     },
+    "process-expired-reservations": {
+        "task": "apps.orders.tasks.process_expired_reservations",
+        "schedule": 60.0,  # every 1 minute
+    },
 }
 

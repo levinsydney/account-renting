@@ -3,7 +3,6 @@
 import logging
 
 from django.conf import settings
-from django.core.files.uploadedfile import UploadedFile
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -14,20 +13,13 @@ from rest_framework.views import APIView
 
 from apps.listings.models import Listing
 from apps.orders.api.serializers import OrderCreateSerializer, OrderSerializer
-from apps.orders.models import LoginQrAsset, Order
+from apps.orders.login_qr import attach_login_qr
 from apps.orders.selectors import order_for_participant, orders_for_participant
 from apps.orders.services import place_order
 from apps.payments.services import simulate_pay
 
 
 logger = logging.getLogger(__name__)
-
-_MAX_QR_SIZE = 5 * 1024 * 1024  # 5 MB
-_QR_MAGIC_BYTES = {
-    b"\xff\xd8\xff": "image/jpeg",
-    b"\x89PNG": "image/png",
-    b"RIFF": "image/webp",
-}
 
 
 class OrderListCreateView(APIView):
@@ -140,7 +132,7 @@ class OrderAcknowledgeView(APIView):
 
 
 class OrderLoginQrView(APIView):
-    """Buyer uploads login QR image. login_pushed orders only."""
+    """Buyer uploads login QR image. Multipart adapter only."""
 
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
@@ -150,34 +142,10 @@ class OrderLoginQrView(APIView):
         if order is None:
             raise NotFound()
 
-        if order.buyer_id != request.user.pk:
-            raise NotFound()
-
-        if order.status != Order.Status.LOGIN_PUSHED:
-            raise ValidationError(
-                {"detail": "QR can only be uploaded on login_pushed orders."}
-            )
-
-        file: UploadedFile | None = request.FILES.get("image")
-        if file is None:
-            raise ValidationError({"image": "Image file is required."})
-
-        if file.size > _MAX_QR_SIZE:
-            raise ValidationError({"image": "Image must be 5MB or smaller."})
-
-        header = file.read(16)
-        file.seek(0)
-        if not any(header.startswith(magic) for magic in _QR_MAGIC_BYTES):
-            raise ValidationError({"image": "File is not a valid JPEG, PNG, or WebP image."})
-
-        # Deactivate previous active QRs for this order
-        order.login_qr_assets.filter(is_active=True).update(is_active=False)
-
-        qr = LoginQrAsset.objects.create(
+        qr = attach_login_qr(
             order=order,
-            image=file,
-            uploaded_by=request.user,
-            is_active=True,
+            actor=request.user,
+            image=request.FILES.get("image"),
         )
         return Response(
             {"id": qr.id, "image_url": request.build_absolute_uri(qr.image.url)},

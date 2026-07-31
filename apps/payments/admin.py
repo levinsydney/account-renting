@@ -5,11 +5,7 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 
 from apps.payments.models import Disbursement, Payment
-from apps.payments.services.execute_disbursement import (
-    DisbursementError,
-    approve_and_execute_disbursement,
-    reject_disbursement,
-)
+from apps.payments.services.settlement import SettlementError, execute, reject
 
 
 @admin.register(Payment)
@@ -80,9 +76,9 @@ class DisbursementAdmin(admin.ModelAdmin):
         ok = 0
         for d in queryset:
             try:
-                approve_and_execute_disbursement(disbursement=d)
+                execute(disbursement=d)
                 ok += 1
-            except DisbursementError as exc:
+            except SettlementError as exc:
                 self.message_user(
                     request,
                     f"#{d.pk}: {exc.message}",
@@ -102,9 +98,9 @@ class DisbursementAdmin(admin.ModelAdmin):
         ok = 0
         for d in queryset:
             try:
-                reject_disbursement(disbursement=d, reason="Rejected via Admin")
+                reject(disbursement=d, reason="Rejected via Admin")
                 ok += 1
-            except DisbursementError as exc:
+            except SettlementError as exc:
                 self.message_user(
                     request,
                     f"#{d.pk}: {exc.message}",

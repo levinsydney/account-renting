@@ -6,7 +6,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import path
 
-from apps.orders.errors import OrderForceCancelError
+from apps.orders.errors import OrderForceCancelError, OrderTransitionError
 from apps.orders.models import Order
 
 
@@ -52,7 +52,7 @@ class OrderAdmin(admin.ModelAdmin):
         "updated_at",
     )
     raw_id_fields = ("listing", "buyer", "seller")
-    actions = ("force_cancel_selected",)
+    actions = ("force_cancel_selected", "start_rental_selected")
 
     def get_urls(self):
         urls = super().get_urls()
@@ -78,6 +78,29 @@ class OrderAdmin(admin.ModelAdmin):
         import urllib.parse
         qs = urllib.parse.urlencode([("ids", str(pk)) for pk in selected])
         return HttpResponseRedirect(f"../force-cancel-with-reason/?{qs}")
+
+    @admin.action(description="Start rental (asset_verification → active_rental)")
+    def start_rental_selected(
+        self, request: HttpRequest, queryset: QuerySet[Order]
+    ) -> None:
+        """Manager manual promote after asset verification window."""
+        ok = 0
+        for order in queryset:
+            try:
+                order.start_rental()
+                ok += 1
+            except OrderTransitionError as exc:
+                self.message_user(
+                    request,
+                    f"#{order.pk}: {exc.message}",
+                    level=messages.ERROR,
+                )
+        if ok:
+            self.message_user(
+                request,
+                f"Started rental for {ok} order(s).",
+                level=messages.SUCCESS,
+            )
 
     def force_cancel_with_reason_view(self, request: HttpRequest) -> HttpResponse:
         ids = request.GET.getlist("ids") or request.POST.getlist("ids")

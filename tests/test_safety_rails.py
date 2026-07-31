@@ -140,14 +140,55 @@ def test_cannot_place_second_pending_order(
 
 
 @pytest.mark.django_db
-def test_different_buyers_can_each_have_pending(
+def test_unexpired_reservation_blocks_other_buyer(
     api_client, buyer, seller, offering
 ) -> None:
+    """Exclusive hold: second buyer cannot place while first reservation is live."""
     other = User.objects.create_user(username="sr_buyer2", password="secure-pass-123")
     listing = _make_listing(seller, offering)
     _place(api_client, buyer, listing.id)
+    api_client.force_authenticate(user=other)
+    resp = api_client.post(
+        reverse("order-list-create"),
+        {"listing_id": listing.id},
+        format="json",
+    )
+    assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_expired_reservation_allows_other_buyer(
+    api_client, buyer, seller, offering
+) -> None:
+    """After reservation expires (and pending is cleared), another buyer can order."""
+    from apps.listings.models import ListingReservation
+
+    other = User.objects.create_user(username="sr_buyer2", password="secure-pass-123")
+    listing = _make_listing(seller, offering)
+    _place(api_client, buyer, listing.id)
+    ListingReservation.objects.filter(listing=listing, buyer=buyer).update(
+        expires_at=timezone.now() - timedelta(minutes=1),
+    )
+    # Cancel first buyer's pending so pending-cap doesn't matter; exclusivity is reservation
+    order = Order.objects.get(listing=listing, buyer=buyer)
+    api_client.force_authenticate(user=buyer)
+    api_client.post(reverse("order-cancel", args=[order.id]))
     r2 = _place(api_client, other, listing.id)
     assert r2["status"] == Order.Status.PENDING
+
+
+@pytest.mark.django_db
+def test_buyer_cancel_releases_reservation(
+    api_client, buyer, seller, offering
+) -> None:
+    from apps.listings.models import ListingReservation
+
+    listing = _make_listing(seller, offering)
+    body = _place(api_client, buyer, listing.id)
+    assert ListingReservation.objects.filter(listing=listing, buyer=buyer).exists()
+    api_client.force_authenticate(user=buyer)
+    api_client.post(reverse("order-cancel", args=[body["id"]]))
+    assert not ListingReservation.objects.filter(listing=listing, buyer=buyer).exists()
 
 
 # ── Concurrency caps: active ───────────────────────────────────────

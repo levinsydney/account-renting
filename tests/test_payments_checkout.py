@@ -135,13 +135,16 @@ def test_webhook_idempotent(api_client, buyer, pending_order) -> None:
 def test_first_pay_wins_via_webhook(
     api_client, buyer, buyer2, seller, pending_order
 ) -> None:
-    # second pending on same listing
-    api_client.force_authenticate(user=buyer2)
-    o2_id = api_client.post(
-        reverse("order-list-create"),
-        {"listing_id": pending_order.listing_id},
-        format="json",
-    ).json()["id"]
+    # Race sibling pending (bypass exclusive place_order hold)
+    o2 = Order.objects.create(
+        listing_id=pending_order.listing_id,
+        buyer=buyer2,
+        seller=seller,
+        rent=pending_order.rent,
+        deposit=pending_order.deposit,
+        rental_days=pending_order.rental_days,
+        status=Order.Status.PENDING,
+    )
 
     api_client.force_authenticate(user=buyer)
     payment_id = api_client.post(
@@ -154,7 +157,8 @@ def test_first_pay_wins_via_webhook(
     )
 
     assert Order.objects.get(pk=pending_order.pk).status == Order.Status.PAID
-    assert Order.objects.get(pk=o2_id).status == Order.Status.CANCELLED
+    o2.refresh_from_db()
+    assert o2.status == Order.Status.CANCELLED
 
 
 @pytest.mark.django_db

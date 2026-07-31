@@ -197,6 +197,12 @@ def test_public_detail_active_only(api_client, seller, offering) -> None:
         format="json",
     ).json()["id"]
 
+    # Seller can open own pending_review listing (post-create redirect)
+    seller_detail = api_client.get(reverse("listing-detail", args=[listing_id]))
+    assert seller_detail.status_code == status.HTTP_200_OK
+    assert seller_detail.json()["status"] == Listing.Status.PENDING_REVIEW
+
+    # Strangers / anonymous still 404 until active
     api_client.force_authenticate(user=None)
     pending_detail = api_client.get(reverse("listing-detail", args=[listing_id]))
     assert pending_detail.status_code == status.HTTP_404_NOT_FOUND
@@ -205,6 +211,7 @@ def test_public_detail_active_only(api_client, seller, offering) -> None:
     ok = api_client.get(reverse("listing-detail", args=[listing_id]))
     assert ok.status_code == status.HTTP_200_OK
     assert ok.json()["status"] == Listing.Status.ACTIVE
+
 
 
 @pytest.mark.django_db

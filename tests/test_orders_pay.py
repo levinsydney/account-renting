@@ -90,21 +90,31 @@ def test_pay_sets_paid_and_ends_at(api_client, buyer, active_listing) -> None:
 
 
 @pytest.mark.django_db
-def test_first_pay_wins_cancels_sibling_pending(
+def test_pay_evicts_orm_sibling_pending(
     api_client, buyer, buyer2, active_listing
 ) -> None:
+    """Race: second pending inserted outside place_order is cancelled on pay."""
     o1 = _place(api_client, buyer, active_listing.id)
-    o2 = _place(api_client, buyer2, active_listing.id)
+    # Bypass exclusive reservation to simulate a concurrent race row
+    o2 = Order.objects.create(
+        listing=active_listing,
+        buyer=buyer2,
+        seller=active_listing.seller,
+        rent=active_listing.rent,
+        deposit=active_listing.deposit,
+        rental_days=active_listing.rental_days,
+        status=Order.Status.PENDING,
+    )
 
     _auth(api_client, buyer)
     r1 = api_client.post(reverse("order-pay", args=[o1]))
     assert r1.status_code == status.HTTP_200_OK
 
-    Order.objects.get(pk=o2).refresh_from_db()
-    assert Order.objects.get(pk=o2).status == Order.Status.CANCELLED
+    o2.refresh_from_db()
+    assert o2.status == Order.Status.CANCELLED
 
     _auth(api_client, buyer2)
-    r2 = api_client.post(reverse("order-pay", args=[o2]))
+    r2 = api_client.post(reverse("order-pay", args=[o2.id]))
     assert r2.status_code == status.HTTP_400_BAD_REQUEST
 
 
@@ -113,17 +123,22 @@ def test_second_buyer_pay_fails_when_listing_rented(
     api_client, buyer, buyer2, active_listing
 ) -> None:
     o1 = _place(api_client, buyer, active_listing.id)
-    o2 = _place(api_client, buyer2, active_listing.id)
-    # Manually leave o2 pending while listing becomes rented via o1 pay
-    # (sibling cancel already tested; here simulate race: o2 still pending somehow)
     _auth(api_client, buyer)
     api_client.post(reverse("order-pay", args=[o1]))
-    # Restore o2 to pending to simulate late pay after rent (edge)
-    Order.objects.filter(pk=o2).update(status=Order.Status.PENDING)
+    # Race row left pending after listing is rented
+    o2 = Order.objects.create(
+        listing=active_listing,
+        buyer=buyer2,
+        seller=active_listing.seller,
+        rent=active_listing.rent,
+        deposit=active_listing.deposit,
+        rental_days=active_listing.rental_days,
+        status=Order.Status.PENDING,
+    )
     _auth(api_client, buyer2)
-    response = api_client.post(reverse("order-pay", args=[o2]))
+    response = api_client.post(reverse("order-pay", args=[o2.id]))
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert Order.objects.get(pk=o2).status == Order.Status.PENDING
+    assert Order.objects.get(pk=o2.id).status == Order.Status.PENDING
 
 
 @pytest.mark.django_db

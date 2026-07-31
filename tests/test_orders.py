@@ -73,22 +73,26 @@ def test_place_order_pending_snapshots(api_client, buyer, active_listing) -> Non
 
 
 @pytest.mark.django_db
-def test_multiple_pending_orders_allowed(api_client, buyer, active_listing) -> None:
+def test_exclusive_reservation_blocks_second_buyer(
+    api_client, buyer, active_listing
+) -> None:
+    """Phase C: unexpired ListingReservation is exclusive per listing."""
     other = User.objects.create_user(username="buyer2", password="secure-pass-123")
     _auth(api_client, buyer)
-    api_client.post(
+    r1 = api_client.post(
         reverse("order-list-create"),
         {"listing_id": active_listing.id},
         format="json",
     )
+    assert r1.status_code == status.HTTP_201_CREATED
     _auth(api_client, other)
     r2 = api_client.post(
         reverse("order-list-create"),
         {"listing_id": active_listing.id},
         format="json",
     )
-    assert r2.status_code == status.HTTP_201_CREATED
-    assert Order.objects.filter(listing=active_listing, status=Order.Status.PENDING).count() == 2
+    assert r2.status_code == status.HTTP_400_BAD_REQUEST
+    assert Order.objects.filter(listing=active_listing, status=Order.Status.PENDING).count() == 1
 
 
 @pytest.mark.django_db

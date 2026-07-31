@@ -32,6 +32,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "asset_verification_started_at",
             "login_deadline_at",
             "login_qr_url",
+            "force_cancel_reason",
+            "refunded_at",
             "created_at",
             "updated_at",
         )

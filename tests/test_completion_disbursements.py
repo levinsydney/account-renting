@@ -16,7 +16,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.disbursements import ensure_completion_disbursements
+from apps.payments.services.settlement import on_order_completed
 
 User = get_user_model()
 
@@ -90,8 +90,8 @@ def test_completion_disbursements_idempotent(api_client) -> None:
         status=Order.Status.COMPLETED,
     )
     order.refresh_from_db()
-    ensure_completion_disbursements(order=order)
-    ensure_completion_disbursements(order=order)
+    on_order_completed(order=order)
+    on_order_completed(order=order)
     assert Disbursement.objects.filter(order=order).count() == 2
 
 

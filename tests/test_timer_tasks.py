@@ -112,6 +112,23 @@ def test_seller_ack_deadline_cancels_overdue(api_client, buyer, seller, offering
 
 
 @pytest.mark.django_db
+def test_seller_ack_deadline_flags_seller(
+    api_client, buyer, seller, offering
+) -> None:
+    """Seller no-show (ack timeout) must flag the seller profile."""
+    from apps.users.models import UserProfile
+
+    order = _paid_order(api_client, buyer, seller, offering)
+    Order.objects.filter(pk=order.pk).update(
+        paid_at=timezone.now() - timedelta(minutes=31),
+    )
+    process_seller_ack_deadlines()
+    profile, _ = UserProfile.objects.get_or_create(user=seller)
+    assert profile.is_flagged is True
+    buyer_profile, _ = UserProfile.objects.get_or_create(user=buyer)
+    assert buyer_profile.is_flagged is False
+
+@pytest.mark.django_db
 def test_seller_ack_deadline_skips_recent(api_client, buyer, seller, offering) -> None:
     order = _paid_order(api_client, buyer, seller, offering)
     # Only 10 minutes since payment — not overdue
@@ -259,3 +276,71 @@ def test_asset_verification_expiry_skips_recent(
     assert count == 0
     order.refresh_from_db()
     assert order.status == Order.Status.ASSET_VERIFICATION
+
+
+# ── select_for_update must run inside transaction.atomic ───────────
+
+
+@pytest.mark.django_db
+def test_timer_tasks_open_atomic_block(
+    api_client, buyer, seller, offering
+) -> None:
+    """Each timer task must enter transaction.atomic before select_for_update."""
+    from django.db import transaction
+    from unittest.mock import patch
+
+    order = _paid_order(api_client, buyer, seller, offering)
+    Order.objects.filter(pk=order.pk).update(
+        paid_at=timezone.now() - timedelta(minutes=31),
+    )
+    with patch(
+        "apps.orders.deadline_policy.transaction.atomic",
+        wraps=transaction.atomic,
+    ) as mock_atomic:
+        process_seller_ack_deadlines()
+        assert mock_atomic.called
+
+
+# ── process_expired_reservations (payment timeout) ─────────────────
+
+
+@pytest.mark.django_db
+def test_expired_reservation_cancels_pending_order(
+    api_client, buyer, seller, offering
+) -> None:
+    from apps.listings.models import ListingReservation
+    from apps.orders.tasks import process_expired_reservations
+
+    listing = _make_listing(seller, offering)
+    api_client.force_authenticate(user=buyer)
+    order_id = api_client.post(
+        reverse("order-list-create"),
+        {"listing_id": listing.id},
+        format="json",
+    ).json()["id"]
+    ListingReservation.objects.filter(listing=listing, buyer=buyer).update(
+        expires_at=timezone.now() - timedelta(minutes=1),
+    )
+    count = process_expired_reservations()
+    assert count == 1
+    order = Order.objects.get(pk=order_id)
+    assert order.status == Order.Status.CANCELLED
+    assert not ListingReservation.objects.filter(listing=listing, buyer=buyer).exists()
+
+
+@pytest.mark.django_db
+def test_unexpired_reservation_not_cancelled(
+    api_client, buyer, seller, offering
+) -> None:
+    from apps.orders.tasks import process_expired_reservations
+
+    listing = _make_listing(seller, offering)
+    api_client.force_authenticate(user=buyer)
+    order_id = api_client.post(
+        reverse("order-list-create"),
+        {"listing_id": listing.id},
+        format="json",
+    ).json()["id"]
+    count = process_expired_reservations()
+    assert count == 0
+    assert Order.objects.get(pk=order_id).status == Order.Status.PENDING

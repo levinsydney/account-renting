@@ -127,10 +127,19 @@ A percentage of rent retained by the platform, configured per Offering. Snapshot
 A percentage of rent charged to the Buyer on top of rent, configured per Offering. Snapshotted onto the Order at placement time. Added to pay total: `pay_total = rent + handling_fee_amount + deposit`. Invisible to users (only the amount is visible).
 
 **Force-cancel reason** (Phase C):
-A fixed enum of 6 codes that determines the money path when a Manager force-cancels an order:
-- **buyer_fault**: Seller receives rent net commission + deposit (cancellation_payout_to_seller).
-- **seller_fault** / **mutual_agree** / **platform_error** / **safety_fraud**: Buyer receives full refund (rent + handling fee + deposit).
+A fixed enum of 6 blame codes when a Manager force-cancels an order (audit / who is at fault). Distinct from the money path:
+- **buyer_fault**: maps to settlement recipe **cancellation_payout_to_seller**.
+- **seller_fault** / **mutual_agree** / **platform_error** / **safety_fraud**: map to **full_refund_to_buyer**.
 - **other**: Rejected — money paths must never be ambiguous.
+_Avoid_: Treating reason as the disbursement type itself
+
+**Settlement recipe**:
+Order-emitted money-out intent for force-cancel: **full_refund_to_buyer** or **cancellation_payout_to_seller**. Order maps force-cancel reason → recipe; Settlement queues Disbursements from the recipe only (never re-interprets blame). Completion is a separate Settlement path (deposit_refund + seller_payout), not a recipe.
+_Avoid_: Passing only ForceCancelReason into money-out policy
+
+**Settlement**:
+Money-out for a rental Order after completion or force-cancel: queue Disbursements pending Manager approval, execute/reject them, and mark the Order **refunded** when all buyer-bound disbursements are executed. Does not own checkout or mark-as-paid.
+_Avoid_: Payment (inbound charge), gateway create_payment
 
 **LoginQrAsset** (Phase C):
 An order-scoped QR code image uploaded by the Buyer after the Seller acknowledges. Backend-mediated upload (no signed URLs). Only one active QR per order; uploading a new one deactivates the old.
@@ -140,6 +149,10 @@ A 15-minute **exclusive** hold on a Listing created when a Buyer places an order
 
 **Refunded** (Phase C):
 Terminal Order status. Entered from completed or cancelled after all buyer-bound disbursements (deposit_refund, full_refund) are executed. Seller-bound disbursements do not block this transition. The status is honest — "refunded" means money is actually back.
+
+**Deadline policy** (Phase C):
+The single place that defines Order timer durations and who is overdue: seller-ack (30m from paid_at), login confirm (1h → `login_deadline_at`), auto-confirm silent party (15m), asset verification (10m), listing reservation hold (15m), and rental end (`ends_at`). Celery and check-on-read are adapters only (see ADR 0010 hybrid strategy).
+_Avoid_: Duplicating timeout numbers in tasks or views
 
 **Simulated payment**:
 Recording that an Order is paid without calling WeChat/Alipay. No disbursement queue in Phase A.

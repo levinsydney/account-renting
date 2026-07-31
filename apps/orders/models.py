@@ -1,6 +1,5 @@
 """Order: buyer rental of one Listing through a lifecycle."""
 
-from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -113,15 +112,29 @@ class Order(LifecycleModel):
     def __str__(self) -> str:
         return f"Order #{self.pk} ({self.status})"
 
+    @property
+    def is_login_stuck(self) -> bool:
+        """Computed: login_pushed past login_deadline_at (not a persisted status)."""
+        if self.status != Order.Status.LOGIN_PUSHED:
+            return False
+        if self.login_deadline_at is None:
+            return False
+        return timezone.now() > self.login_deadline_at
+
     # ── Transitions ─────────────────────────────────────────────────
 
     @transaction.atomic
     def mark_as_paid(self) -> "Order":
         """Transition pending order -> paid.
 
-        Sets login_deadline_at = paid_at + 1h for seller ack timer.
+        Sets ends_at and login_deadline_at from deadline_policy
+        (login window — not the seller-ack timeout).
         Idempotent if order is already past payment.
         """
+        from apps.orders.deadline_policy import (
+            compute_ends_at,
+            compute_login_deadline_at,
+        )
         from apps.orders.errors import OrderPayError
         from apps.orders.signals import order_paid
 
@@ -149,8 +162,8 @@ class Order(LifecycleModel):
 
         order.status = Order.Status.PAID
         order.paid_at = now
-        order.ends_at = now + timedelta(days=order.rental_days)
-        order.login_deadline_at = now + timedelta(hours=1)
+        order.ends_at = compute_ends_at(paid_at=now, rental_days=order.rental_days)
+        order.login_deadline_at = compute_login_deadline_at(paid_at=now)
         order.save(update_fields=["status", "paid_at", "ends_at", "login_deadline_at", "updated_at"])
 
         self.refresh_from_db()
@@ -281,13 +294,21 @@ class Order(LifecycleModel):
                 "Asset mismatch can only be reported during asset verification."
             )
 
+        from apps.orders.settlement_recipes import (
+            settlement_recipe_for_force_cancel_reason,
+        )
+
+        reason = Order.ForceCancelReason.SELLER_FAULT.value
+        recipe = settlement_recipe_for_force_cancel_reason(reason)
         order.status = Order.Status.CANCELLED
-        order.save(update_fields=["status", "updated_at"])
+        order.force_cancel_reason = reason
+        order.save(update_fields=["status", "force_cancel_reason", "updated_at"])
         self.refresh_from_db()
         order_force_cancelled.send(
             sender=self.__class__,
             order=self,
-            reason=Order.ForceCancelReason.SELLER_FAULT.value,
+            reason=reason,
+            recipe=recipe,
         )
         return self
 
@@ -334,12 +355,14 @@ class Order(LifecycleModel):
     def force_cancel(self, reason: str) -> "Order":
         """Manager force-cancels a post-payment order with a reason.
 
-        Reason determines the money path:
-        - buyer_fault → cancellation_payout_to_seller
-        - seller_fault/mutual_agree/platform_error/safety_fraud → full_refund
-        - other → rejected (ambiguous money path)
+        Reason is blame (audit). Money path is the settlement *recipe*
+        mapped from reason (see settlement_recipes); Settlement never
+        re-interprets ForceCancelReason.
         """
         from apps.orders.errors import OrderForceCancelError
+        from apps.orders.settlement_recipes import (
+            settlement_recipe_for_force_cancel_reason,
+        )
         from apps.orders.signals import order_force_cancelled
 
         order = Order.objects.select_for_update().get(pk=self.pk)
@@ -356,6 +379,8 @@ class Order(LifecycleModel):
                 "Reason 'other' is not allowed for force-cancel."
             )
 
+        recipe = settlement_recipe_for_force_cancel_reason(reason)
+
         order.status = Order.Status.CANCELLED
         order.force_cancel_reason = reason
         order.save(update_fields=["status", "force_cancel_reason", "updated_at"])
@@ -370,7 +395,10 @@ class Order(LifecycleModel):
                 profile.save(update_fields=["is_flagged", "updated_at"])
 
         order_force_cancelled.send(
-            sender=self.__class__, order=self, reason=reason
+            sender=self.__class__,
+            order=self,
+            reason=reason,
+            recipe=recipe,
         )
         return self
 

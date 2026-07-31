@@ -1,19 +1,20 @@
 """Unified Order services facade."""
 
-from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.listings.models import Listing
+from apps.orders.deadline_policy import (
+    compute_reservation_expires_at,
+    enforce_completion_deadlines,
+)
 from apps.orders.errors import OrderValidationError
 from apps.orders.models import Order
 
 _TWO_PLACES = Decimal("0.01")
-_RESERVATION_MINUTES = 15
 _MAX_ACTIVE_ORDERS = 2
 _MAX_PENDING_ORDERS = 1
 
@@ -65,12 +66,33 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
             field="listing_id",
         )
 
-    # Sweep expired reservations for this buyer (check-on-read)
+    # Sweep expired reservations for this listing (check-on-read) and
+    # cancel any associated pending orders so the hold can be claimed.
     from apps.listings.models import ListingReservation
-    ListingReservation.objects.filter(
-        buyer=buyer,
-        expires_at__lt=timezone.now(),
-    ).delete()
+
+    now = timezone.now()
+    expired = ListingReservation.objects.filter(
+        listing=listing,
+        expires_at__lt=now,
+    )
+    for reservation in expired:
+        for pending in Order.objects.filter(
+            listing_id=reservation.listing_id,
+            buyer_id=reservation.buyer_id,
+            status=Order.Status.PENDING,
+        ):
+            pending.cancel(pending.buyer)
+        ListingReservation.objects.filter(pk=reservation.pk).delete()
+
+    # Exclusive hold: reject if another (or same) unexpired reservation exists
+    if ListingReservation.objects.filter(
+        listing=listing,
+        expires_at__gte=now,
+    ).exists():
+        raise OrderValidationError(
+            "This listing is temporarily reserved. Try again later.",
+            field="listing_id",
+        )
 
     offering = listing.offering
     commission_rate = offering.commission_rate
@@ -95,23 +117,16 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
     ListingReservation.objects.create(
         listing=listing,
         buyer=buyer,
-        expires_at=timezone.now() + timedelta(minutes=_RESERVATION_MINUTES),
+        expires_at=compute_reservation_expires_at(now=now),
     )
 
     return order
 
 
-@transaction.atomic
 def complete_expired_orders() -> int:
-    """Bulk-complete all due paid/active orders. Returns count completed."""
-    now = timezone.now()
-    due: QuerySet[Order] = Order.objects.filter(
-        status__in=(Order.Status.PAID, Order.Status.ACTIVE_RENTAL),
-        ends_at__lte=now,
-    ).select_for_update()
-    count = 0
-    for order in due:
-        order.complete()
-        count += 1
-    return count
+    """Bulk-complete all due paid/active orders. Returns count completed.
+
+    Passive timer (ADR 0010); implementation in deadline_policy.
+    """
+    return enforce_completion_deadlines()
 

@@ -58,11 +58,31 @@ class ListingListCreateView(APIView):
 
 
 class ListingDetailView(RetrieveAPIView):
-    """Public detail for active listings only."""
+    """Active listings are public; sellers may also open their own non-active rows.
+
+    After create, listings are ``pending_review`` and would 404 if detail only
+    allowed ``active`` — that broke the thin client post-submit redirect.
+    """
 
     permission_classes = [AllowAny]
     serializer_class = ListingSerializer
-    queryset = active_listings()
+
+    def get_queryset(self):
+        qs = Listing.objects.select_related(
+            "offering",
+            "offering__game",
+            "offering__service_type",
+            "seller",
+        )
+        user = self.request.user
+        if user and user.is_authenticated:
+            from django.db.models import Q
+
+            return qs.filter(
+                Q(status=Listing.Status.ACTIVE) | Q(seller_id=user.pk)
+            )
+        return qs.filter(status=Listing.Status.ACTIVE)
+
 
 
 class ListingMineView(ListAPIView):
