@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -40,7 +41,7 @@ ALLOWED_HOSTS = [h.strip() for h in _hosts.split(",") if h.strip()]
 ALLOW_OPEN_REGISTRATION = False
 ALLOW_LEGACY_ONE_SHOT_PAY = False
 
-PAYMENT_GATEWAY = os.environ.get("PAYMENT_GATEWAY", "fake").lower()
+PAYMENT_GATEWAY = os.environ.get("PAYMENT_GATEWAY", "fake").strip().lower()
 FAKE_PAYMENT_WEBHOOK_SECRET = os.environ.get("FAKE_PAYMENT_WEBHOOK_SECRET", "")
 if PAYMENT_GATEWAY == "fake" and not FAKE_PAYMENT_WEBHOOK_SECRET:
     raise ImproperlyConfigured(
@@ -55,13 +56,19 @@ CELERY_RESULT_BACKEND = os.environ.get(
     "CELERY_RESULT_BACKEND", CELERY_BROKER_URL
 )
 
-# Optional PostgreSQL when DATABASE_URL-style vars are set; else keep base SQLite.
+# Optional DB: require ENGINE + NAME together; otherwise keep base SQLite.
 _db_engine = os.environ.get("DATABASE_ENGINE", "").strip()
-if _db_engine:
+_db_name = os.environ.get("DATABASE_NAME", "").strip()
+if _db_engine or _db_name:
+    if not _db_engine or not _db_name:
+        raise ImproperlyConfigured(
+            "config.settings.beta database override requires both "
+            "DATABASE_ENGINE and DATABASE_NAME (or neither, for SQLite)."
+        )
     DATABASES = {
         "default": {
             "ENGINE": _db_engine,
-            "NAME": os.environ.get("DATABASE_NAME", ""),
+            "NAME": _db_name,
             "USER": os.environ.get("DATABASE_USER", ""),
             "PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
             "HOST": os.environ.get("DATABASE_HOST", ""),
@@ -70,4 +77,5 @@ if _db_engine:
     }
 
 STATIC_ROOT = BASE_DIR / "staticfiles"  # noqa: F405
-MEDIA_ROOT = os.environ.get("MEDIA_ROOT", str(BASE_DIR / "media"))  # noqa: F405
+_media = os.environ.get("MEDIA_ROOT", "").strip()
+MEDIA_ROOT = Path(_media) if _media else (BASE_DIR / "media")  # noqa: F405

@@ -27,13 +27,8 @@ class RegisterView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request: Request) -> Response:
-        if not getattr(settings, "ALLOW_OPEN_REGISTRATION", False):
-            raise PermissionDenied(
-                "Open registration is disabled. "
-                "Create users via Django Admin or createsuperuser "
-                "(password register is a dev/test identity shim; "
-                "product login is SMS / WeChat)."
-            )
+        if not settings.ALLOW_OPEN_REGISTRATION:
+            raise PermissionDenied("Open registration is disabled.")
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = register_user(

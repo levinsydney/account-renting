@@ -61,11 +61,10 @@ class FakePaymentWebhookView(APIView):
     authentication_classes: list = []
 
     def post(self, request: Request) -> Response:
-        gateway = (getattr(settings, "PAYMENT_GATEWAY", "") or "").lower()
-        if gateway != "fake":
+        if settings.PAYMENT_GATEWAY != "fake":
             raise PermissionDenied(
                 "Fake payment webhook is disabled when "
-                f"PAYMENT_GATEWAY={gateway!r} (must be 'fake')."
+                f"PAYMENT_GATEWAY={settings.PAYMENT_GATEWAY!r} (must be 'fake')."
             )
 
         # If a secret is configured, require it. Empty secret = open stub (dev/tests).
