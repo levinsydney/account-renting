@@ -117,6 +117,30 @@ def test_fake_webhook_marks_paid_and_rents_listing(
 
 
 @pytest.mark.django_db
+def test_fake_webhook_rejected_when_gateway_not_fake(
+    api_client, buyer, pending_order, settings
+) -> None:
+    """Fake success path must fail closed if PAYMENT_GATEWAY is not fake."""
+    api_client.force_authenticate(user=buyer)
+    payment = api_client.post(
+        reverse("order-payment-create", args=[pending_order.id]),
+    ).json()
+    api_client.logout()
+
+    settings.PAYMENT_GATEWAY = "wechat"
+    wh = api_client.post(
+        reverse("payment-fake-webhook"),
+        {"payment_id": payment["id"]},
+        format="json",
+    )
+    assert wh.status_code == status.HTTP_403_FORBIDDEN
+    payment_row = Payment.objects.get(pk=payment["id"])
+    assert payment_row.status == Payment.Status.CREATED
+    pending_order.refresh_from_db()
+    assert pending_order.status == Order.Status.PENDING
+
+
+@pytest.mark.django_db
 def test_webhook_idempotent(api_client, buyer, pending_order) -> None:
     api_client.force_authenticate(user=buyer)
     payment_id = api_client.post(

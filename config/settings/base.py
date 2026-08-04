@@ -110,11 +110,17 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Phase B: payment provider — "fake" | "wechat" | "alipay"
-PAYMENT_GATEWAY = "fake"
+PAYMENT_GATEWAY = os.environ.get("PAYMENT_GATEWAY", "fake")
 # Required when set for POST /api/v1/payments/fake/webhook/
-FAKE_PAYMENT_WEBHOOK_SECRET = ""
+FAKE_PAYMENT_WEBHOOK_SECRET = os.environ.get("FAKE_PAYMENT_WEBHOOK_SECRET", "")
 # Deprecated one-shot POST /orders/{id}/pay/ (create+succeed). Prefer payments/ + webhook.
 ALLOW_LEGACY_ONE_SHOT_PAY = False
+
+# Dev/test identity shim: username/password self-register + JWT.
+# Product auth is SMS / WeChat (placeholders). Beta/production should set False.
+ALLOW_OPEN_REGISTRATION = os.environ.get(
+    "ALLOW_OPEN_REGISTRATION", "true"
+).lower() in ("1", "true", "yes")
 
 # WeChat Pay H5 (placeholder — leave empty until production keys exist)
 WECHAT_PAY_APP_ID = ""

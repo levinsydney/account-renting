@@ -9,7 +9,12 @@ Django + DRF marketplace API for **game account rental** (三角洲行动 first)
 | [`docs/prd-phase-a.md`](docs/prd-phase-a.md) | Learning MVP (lifecycle, no real rails) |
 | [`docs/prd-phase-b.md`](docs/prd-phase-b.md) | Money rails (Fake gateway, disbursements, provider placeholders) |
 | [`docs/prd-phase-c.md`](docs/prd-phase-c.md) | Core rental lifecycle (FSM, pricing, timers, safety rails) |
-| [`.scratch/phase-a/`](.scratch/phase-a/), [`.scratch/phase-b/`](.scratch/phase-b/), [`.scratch/phase-c/`](.scratch/phase-c/) | Tickets |
+| [`docs/prd-phase-d-catalog-publish.md`](docs/prd-phase-d-catalog-publish.md) | Catalog matrix & publish schemas |
+| [`docs/prd-phase-e-backend-beta.md`](docs/prd-phase-e-backend-beta.md) | Backend private-beta / production rails |
+| [`docs/MANAGER_PLAYBOOK.md`](docs/MANAGER_PLAYBOOK.md) | Manager Admin ops checklist |
+| [`docs/BETA_RUNBOOK.md`](docs/BETA_RUNBOOK.md) | API-only beta deploy (settings, Celery, Fake pay) |
+| [`.env.example`](.env.example) | Env vars for beta boot |
+| [`.scratch/phase-e/`](.scratch/phase-e/) | Phase E tickets |
 
 
 ## Requirements
@@ -33,9 +38,11 @@ python manage.py runserver
 - Health: http://127.0.0.1:8000/api/v1/health/
 - Admin: http://127.0.0.1:8000/admin/
 
-Settings: `config.settings.local` (dev), `config.settings.test` (pytest), `config.settings.base` (shared).
+Settings: `config.settings.local` (dev), `config.settings.test` (pytest), `config.settings.beta` (private beta), `config.settings.base` (shared).
 
-### Thin client (frontend)
+**Product surface:** **API + Django Admin**. See [docs/BETA_RUNBOOK.md](docs/BETA_RUNBOOK.md).
+
+### Thin client (test harness only)
 
 ```bash
 cd frontend
@@ -43,19 +50,25 @@ npm install
 npm run dev   # http://127.0.0.1:5173 — proxies /api → :8000
 ```
 
-See [`frontend/README.md`](frontend/README.md) for click-through smoke (register → list → pay Fake → ack → QR → confirm; Manager in Admin).
+The React app under `frontend/` is a **test harness** for smoke clicks — not private-beta product UI. Manager work stays in Admin ([docs/MANAGER_PLAYBOOK.md](docs/MANAGER_PLAYBOOK.md)).
 
 ## Auth
 
-Username + password + **JWT** (`simplejwt`). No WeChat OAuth yet.
+| Mechanism | Status |
+|-----------|--------|
+| Username + password + **JWT** | **Dev/test identity shim** (`simplejwt`). Open self-register controllable via `ALLOW_OPEN_REGISTRATION` (on in local/test; **off** in `config.settings.beta`). |
+| SMS login | Product target — **not built** |
+| WeChat scan / OAuth | Product target — **not built** |
 
-| Method | Path |
-|--------|------|
-| POST | `/api/v1/auth/register/` |
-| POST | `/api/v1/auth/token/` → `{ access, refresh }` |
-| POST | `/api/v1/auth/token/refresh/` |
-| GET | `/api/v1/me/` |
-| GET | `/api/v1/personal/summary/` | 我的 counts + wallet `balance` (not `/dashboard/`) |
+When open register is off, seed Users via Admin or `createsuperuser`, then `POST /auth/token/`.
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/v1/auth/register/` | Dev/test shim; **403** if open register off |
+| POST | `/api/v1/auth/token/` | JWT `{ access, refresh }` |
+| POST | `/api/v1/auth/token/refresh/` | |
+| GET | `/api/v1/me/` | |
+| GET | `/api/v1/personal/summary/` | 我的 counts + wallet `balance` |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/v1/auth/register/ \
@@ -205,8 +218,8 @@ pytest
 | `apps/payments` | Gateways, Payment, Disbursement |
 | `apps/dashboard` | Reserved (Manager monitor; Admin used for now) |
 | `common/` | Shared helpers |
-| `frontend/` | Thin React SPA (poll order page; no WebSocket) |
+| `frontend/` | Test harness only (not product UI) |
 
 ## Out of scope (still)
 
-Live WeChat/Alipay SDKs, chat, CS, WebSocket, withdraw-to-bank, Manager SPA.
+Live WeChat/Alipay SDKs, SMS/WeChat product login, chat, CS, WebSocket, withdraw-to-bank, Manager SPA, product frontend.

@@ -53,13 +53,21 @@ class PaymentDetailView(APIView):
 class FakePaymentWebhookView(APIView):
     """Dev/stub webhook: mark Fake payment succeeded.
 
-    When DEBUG is False, requires header X-Fake-Payment-Secret matching settings.
+    Only when ``PAYMENT_GATEWAY=fake``. Secret header required when
+    ``FAKE_PAYMENT_WEBHOOK_SECRET`` is non-empty.
     """
 
     permission_classes = [AllowAny]
     authentication_classes: list = []
 
     def post(self, request: Request) -> Response:
+        gateway = (getattr(settings, "PAYMENT_GATEWAY", "") or "").lower()
+        if gateway != "fake":
+            raise PermissionDenied(
+                "Fake payment webhook is disabled when "
+                f"PAYMENT_GATEWAY={gateway!r} (must be 'fake')."
+            )
+
         # If a secret is configured, require it. Empty secret = open stub (dev/tests).
         expected = getattr(settings, "FAKE_PAYMENT_WEBHOOK_SECRET", "") or ""
         if expected:
