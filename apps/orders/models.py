@@ -158,12 +158,15 @@ class Order(LifecycleModel):
                 return self
             raise OrderPayError(f"Cannot mark order paid from status={order.status}.")
 
-        from apps.listings.models import Listing
-        listing = Listing.objects.select_for_update().get(pk=order.listing_id)
-        if listing.status == Listing.Status.RENTED:
-            raise OrderPayError("Listing is already rented.")
-        if listing.status != Listing.Status.ACTIVE:
-            raise OrderPayError("Listing is not available for payment.")
+        from apps.listings.services.availability import (
+            ListingAvailabilityError,
+            assert_free_for_pay,
+        )
+
+        try:
+            assert_free_for_pay(listing=order.listing)
+        except ListingAvailabilityError as exc:
+            raise OrderPayError(exc.message) from exc
 
         now = timezone.now()
 

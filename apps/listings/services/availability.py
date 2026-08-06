@@ -87,3 +87,52 @@ def on_cancelled(*, order) -> None:
         listing_id=order.listing_id,
         buyer_id=order.buyer_id,
     ).delete()
+
+
+@transaction.atomic
+def assert_free_for_pay(*, listing: Listing) -> Listing:
+    """Lock listing; require active and not already rented (pay may win)."""
+    listing = Listing.objects.select_for_update().get(pk=listing.pk)
+    if listing.status == Listing.Status.RENTED:
+        raise ListingAvailabilityError(
+            "Listing is already rented.",
+            field="listing_id",
+        )
+    if listing.status != Listing.Status.ACTIVE:
+        raise ListingAvailabilityError(
+            "Listing is not available for payment.",
+            field="listing_id",
+        )
+    return listing
+
+
+@transaction.atomic
+def on_paid(*, order) -> None:
+    """First pay wins: mark rented, supersede sibling pendings, drop winner hold."""
+    from apps.orders.models import Order
+
+    listing = Listing.objects.select_for_update().get(pk=order.listing_id)
+    if listing.status == Listing.Status.ACTIVE:
+        listing.status = Listing.Status.RENTED
+        listing.save(update_fields=["status", "updated_at"])
+
+    siblings = Order.objects.filter(
+        listing_id=listing.pk,
+        status=Order.Status.PENDING,
+    ).exclude(pk=order.pk)
+    for sibling in siblings:
+        sibling.cancel_superseded()
+
+    ListingReservation.objects.filter(
+        listing=listing,
+        buyer_id=order.buyer_id,
+    ).delete()
+
+
+@transaction.atomic
+def on_released(*, order) -> None:
+    """Return listing to active after complete or force-cancel."""
+    listing = Listing.objects.select_for_update().get(pk=order.listing_id)
+    if listing.status == Listing.Status.RENTED:
+        listing.status = Listing.Status.ACTIVE
+        listing.save(update_fields=["status", "updated_at"])
