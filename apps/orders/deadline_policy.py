@@ -184,19 +184,11 @@ def enforce_completion_deadlines(*, now: datetime | None = None) -> int:
 
 @transaction.atomic
 def enforce_expired_reservations(*, now: datetime | None = None) -> int:
-    """Cancel pending orders whose listing reservation has expired."""
-    cancelled = 0
-    expired = list(expired_reservations(now=now).select_for_update())
-    for reservation in expired:
-        pending = Order.objects.filter(
-            listing_id=reservation.listing_id,
-            buyer_id=reservation.buyer_id,
-            status=Order.Status.PENDING,
-        )
-        for order in pending:
-            order.cancel(order.buyer)
-            cancelled += 1
-        from apps.listings.models import ListingReservation
+    """Thin adapter: expire holds via Listing availability."""
+    from apps.listings.services.availability import expire_hold
 
-        ListingReservation.objects.filter(pk=reservation.pk).delete()
+    cancelled = 0
+    expired = list(expired_reservations(now=now))
+    for reservation in expired:
+        cancelled += expire_hold(reservation=reservation)
     return cancelled

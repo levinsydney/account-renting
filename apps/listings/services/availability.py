@@ -19,29 +19,51 @@ class ListingAvailabilityError(DomainError):
 
 
 @transaction.atomic
+def expire_hold(*, reservation: ListingReservation) -> int:
+    """Cancel pending Orders for this hold as hold_expired and delete the reservation.
+
+    Returns the number of pending Orders cancelled.
+    """
+    from apps.orders.models import Order
+
+    reservation = ListingReservation.objects.select_for_update().filter(
+        pk=reservation.pk
+    ).first()
+    if reservation is None:
+        return 0
+
+    cancelled = 0
+    pendings = Order.objects.filter(
+        listing_id=reservation.listing_id,
+        buyer_id=reservation.buyer_id,
+        status=Order.Status.PENDING,
+    )
+    for order in pendings:
+        order.cancel_hold_expired()
+        cancelled += 1
+
+    ListingReservation.objects.filter(pk=reservation.pk).delete()
+    return cancelled
+
+
+@transaction.atomic
 def claim(*, listing: Listing, buyer: AbstractBaseUser) -> ListingReservation:
     """Exclusive hold for buyer on listing (after optional expired sweep).
 
     Caller must already hold a lock on ``listing`` when used from place_order.
     """
-    from apps.orders.models import Order
-
     listing = Listing.objects.select_for_update().get(pk=listing.pk)
     now = timezone.now()
 
-    # Sweep expired holds on this listing (check-on-read).
-    expired = ListingReservation.objects.filter(
-        listing=listing,
-        expires_at__lt=now,
+    # Sweep expired holds on this listing (check-on-read) via expire_hold.
+    expired = list(
+        ListingReservation.objects.filter(
+            listing=listing,
+            expires_at__lt=now,
+        )
     )
     for reservation in expired:
-        for pending in Order.objects.filter(
-            listing_id=reservation.listing_id,
-            buyer_id=reservation.buyer_id,
-            status=Order.Status.PENDING,
-        ):
-            pending.cancel_hold_expired()
-        ListingReservation.objects.filter(pk=reservation.pk).delete()
+        expire_hold(reservation=reservation)
 
     if ListingReservation.objects.filter(
         listing=listing,
