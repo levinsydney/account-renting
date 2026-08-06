@@ -41,13 +41,10 @@ def handle_order_paid(sender, order, **kwargs):
 
 @receiver(order_cancelled)
 def handle_order_cancelled_release_reservation(sender, order, **kwargs):
-    """Release listing reservation when buyer cancels a pending order."""
-    from apps.listings.models import ListingReservation
+    """Thin adapter: release hold via Listing availability."""
+    from apps.listings.services.availability import on_cancelled
 
-    ListingReservation.objects.filter(
-        listing_id=order.listing_id,
-        buyer_id=order.buyer_id,
-    ).delete()
+    on_cancelled(order=order)
 
 
 @receiver([order_completed, order_force_cancelled])
