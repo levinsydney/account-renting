@@ -54,6 +54,10 @@ _Avoid_: Calling the hall an Offering
 Which service types are available for which games (many-to-many). Example: 三角洲行动 × account rental. Internally a Listing always FK’s to one **Offering** (rates + matrix). Manager **CRUD in Django Admin** (enable/disable pairs, rates, schema override). Sellers never select `offering_id` as the primary publish key — the system resolves Offering from `(service_type, game_id)`.
 _Avoid_: Exposing Offering as seller UX; assuming every new service type gets Order FSM with zero code
 
+**Offering resolve**:
+Mapping seller **hall** (`service_type` code) + **Game** to an active **Offering** (or rejecting if missing/inactive). Catalog owns this rule; Listing create and publish-schema reads consume it — they do not redefine the matrix.
+_Avoid_: Resolving Offering inside Listing-only modules as the source of truth; catalog depending on Listing create to resolve
+
 **Offering configuration**:
 Offering: `is_active`, notes, commission/handling rates, optional `listing_schema_override`. Game and ServiceType each have catalog `attributes` JSON (metadata) and **`listing_schema`** (list of publish field defs). Effective publish schema = ServiceType ⊕ Game ⊕ Offering override (later layers win by field `key`).
 _Avoid_: Putting all config only in settings.py; visual form-builder product in early phases
@@ -138,14 +142,29 @@ Order-emitted money-out intent for force-cancel: **full_refund_to_buyer** or **c
 _Avoid_: Passing only ForceCancelReason into money-out policy
 
 **Settlement**:
-Money-out for a rental Order after completion or force-cancel: queue Disbursements pending Manager approval, execute/reject them, and mark the Order **refunded** when all buyer-bound disbursements are executed. Does not own checkout or mark-as-paid.
-_Avoid_: Payment (inbound charge), gateway create_payment
+Money-out for a rental Order after completion or force-cancel: queue Disbursements pending Manager approval, execute/reject them, and mark the Order **refunded** when all buyer-bound disbursements are executed. Does not own checkout, **Payment capture**, or mark-as-paid.
+_Avoid_: Payment (inbound charge), gateway create_payment; calling money-out “settle” in the same breath as inbound capture
+
+**Payment capture**:
+Money-in path after a charge is created: mark the **Payment** succeeded (idempotent), ensure the **Order** becomes **paid** (including **Listing availability** assert that the Listing is still free for pay), in one transaction. Checkout only creates the Payment and gateway client payload; capture does not mark the Listing `rented` (that is availability `on_paid` after `order_paid`). Not **Settlement**.
+_Avoid_: settle / Settlement for this path; “checkout” meaning the whole pay story; capture owning listing take
 
 **LoginQrAsset** (Phase C):
 An order-scoped QR code image uploaded by the Buyer after the Seller acknowledges. Backend-mediated upload (no signed URLs). Only one active QR per order; uploading a new one deactivates the old.
 
 **ListingReservation** (Phase C):
-A 15-minute **exclusive** hold on a Listing created when a Buyer places an order. Another Buyer cannot place while the reservation is unexpired. Released on pay or buyer cancel of the pending order; expired reservations are swept (cancel pending + delete) by Celery or check-on-read. Part of the safety rails alongside concurrency caps (max 2 active orders, max 1 pending order per Buyer).
+A 15-minute **exclusive** hold on a Listing created when a Buyer places an order. Another Buyer cannot place while the reservation is unexpired. Released on pay or when the pending Order is cancelled (buyer, superseded, or hold expired). Duration is part of **Deadline policy**; create/release/expire rules live under **Listing availability**.
+_Avoid_: Treating reservation as Order-owned policy; scattering hold SQL across place, pay, and timers
+
+**Listing availability** (Phase C):
+Whether a Listing is free to order, held under a **ListingReservation**, or taken (`rented`) by a paid rental — and the rules that claim a hold, assert free at pay, mark rented, supersede sibling pendings, expire holds, and return the Listing to `active` after complete or force-cancel. Does **not** include Buyer concurrency caps (max active/pending Orders per Buyer).
+_Avoid_: Occupancy (rejected name); stuffing caps or money into availability; bulk-updating sibling Orders without a real cancel transition
+
+**Superseded pending** (Phase C):
+A pending Order cancelled by the platform because another Order on the same Listing was paid (first pay wins). Not buyer cancel and not force-cancel (no money-out). Order transition: system-only cancel with cancel source **superseded**.
+
+**Hold expired** (Phase C):
+A pending Order cancelled by the platform because its **ListingReservation** timed out. Not buyer cancel and not superseded. Order transition: system-only cancel with cancel source **hold_expired**.
 
 **Refunded** (Phase C):
 Terminal Order status. Entered from completed or cancelled after all buyer-bound disbursements (deposit_refund, full_refund) are executed. Seller-bound disbursements do not block this transition. The status is honest — "refunded" means money is actually back.
