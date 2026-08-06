@@ -1,12 +1,12 @@
-"""Payments services facade (money-in + settlement)."""
+"""Payments services facade (money-in capture + Settlement money-out)."""
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
 from apps.orders.models import Order
 from apps.payments.services.checkout import create_order_payment
-from apps.payments.services.settle import (
-    PaymentSettleError,
+from apps.payments.services.payment_capture import (
+    PaymentCaptureError,
     mark_payment_succeeded,
     mark_payment_succeeded_by_external_id,
 )
@@ -27,7 +27,7 @@ __all__ = [
     "execute",
     "reject",
     "simulate_pay",
-    "PaymentSettleError",
+    "PaymentCaptureError",
     "SettlementError",
 ]
 
