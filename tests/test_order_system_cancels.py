@@ -93,7 +93,7 @@ def test_cancel_superseded_pending_emits_source(buyer, seller, active_listing):
 
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
-    assert order.force_cancel_reason is None or order.force_cancel_reason == ""
+    assert order.force_cancel_reason == ""
 
 
 @pytest.mark.django_db
@@ -111,6 +111,7 @@ def test_cancel_hold_expired_pending_emits_source(buyer, seller, active_listing)
 
     order.refresh_from_db()
     assert order.status == Order.Status.CANCELLED
+    assert order.force_cancel_reason == ""
 
 
 @pytest.mark.django_db

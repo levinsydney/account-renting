@@ -372,9 +372,13 @@ class Order(LifecycleModel):
         """System: pending cancelled because ListingReservation timed out."""
         return self._system_cancel_pending(source=Order.CancelSource.HOLD_EXPIRED)
 
+    @transaction.atomic
     def _system_cancel_pending(self, *, source: str) -> "Order":
         from apps.orders.errors import OrderCancelError
         from apps.orders.signals import order_cancelled
+
+        if source not in Order.CancelSource.values:
+            raise OrderCancelError(f"Invalid cancel source: {source}.")
 
         order = Order.objects.select_for_update().get(pk=self.pk)
         if order.status != Order.Status.PENDING:
