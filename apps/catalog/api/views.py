@@ -18,8 +18,9 @@ from apps.catalog.selectors import (
     active_service_types,
     games_for_service_type,
 )
+from apps.catalog.errors import CatalogValidationError
 from apps.catalog.services.publish_schema import effective_listing_schema
-from apps.listings.services.create import ListingValidationError, resolve_active_offering
+from apps.catalog.services.resolve_offering import resolve_active_offering
 
 
 class GameListView(ListAPIView):
@@ -70,7 +71,7 @@ class PublishSchemaView(APIView):
             offering = resolve_active_offering(
                 game_id=game_pk, service_type=service_type
             )
-        except ListingValidationError as exc:
+        except CatalogValidationError as exc:
             # 404 for missing/inactive pair so clients do not render a fake form
             raise NotFound(detail=exc.message) from exc
         schema = effective_listing_schema(offering)
