@@ -11,7 +11,6 @@ from django.contrib.auth import get_user_model
 from apps.catalog.models import Game, Offering, ServiceType
 from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
-from apps.orders.errors import OrderPayError
 from apps.orders.models import Order
 from apps.orders.services import place_order
 from apps.payments.models import Payment
@@ -76,6 +75,40 @@ def test_capture_idempotent_second_call(buyer, seller, active_listing):
 
 
 @pytest.mark.django_db
+def test_capture_idempotent_when_listing_already_rented(buyer, seller, active_listing):
+    """Second capture after happy path is no-op even though Listing is rented."""
+    order = place_order(buyer=buyer, listing=active_listing)
+    payment = create_order_payment(order=order, buyer=buyer)
+    mark_payment_succeeded(payment=payment)
+    active_listing.refresh_from_db()
+    assert active_listing.status == Listing.Status.RENTED
+
+    again = mark_payment_succeeded(payment=payment)
+    assert again.status == Payment.Status.SUCCEEDED
+    order.refresh_from_db()
+    assert order.status == Order.Status.PAID
+
+
+@pytest.mark.django_db
+def test_capture_recovers_order_when_payment_already_succeeded(
+    buyer, seller, active_listing
+):
+    """SUCCEEDED Payment + still-pending Order: recovery mark_as_paid while free."""
+    order = place_order(buyer=buyer, listing=active_listing)
+    payment = create_order_payment(order=order, buyer=buyer)
+    payment.status = Payment.Status.SUCCEEDED
+    payment.save(update_fields=["status", "updated_at"])
+    assert order.status == Order.Status.PENDING
+
+    payment = mark_payment_succeeded(payment=payment)
+    assert payment.status == Payment.Status.SUCCEEDED
+    order.refresh_from_db()
+    assert order.status == Order.Status.PAID
+    active_listing.refresh_from_db()
+    assert active_listing.status == Listing.Status.RENTED
+
+
+@pytest.mark.django_db
 def test_capture_fails_when_listing_already_rented(buyer, seller, active_listing):
     order1 = place_order(buyer=buyer, listing=active_listing)
     p1 = create_order_payment(order=order1, buyer=buyer)
@@ -101,10 +134,11 @@ def test_capture_fails_when_listing_already_rented(buyer, seller, active_listing
         external_id="fake_race_cap",
         client_payload={},
     )
-    with pytest.raises((OrderPayError, PaymentCaptureError)):
+    with pytest.raises(PaymentCaptureError, match="(?i)rent|active|free|avail"):
         mark_payment_succeeded(payment=p2)
     p2.refresh_from_db()
     assert p2.status == Payment.Status.FAILED
+    assert p2.order.status == Order.Status.PENDING
 
 
 @pytest.mark.django_db

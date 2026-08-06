@@ -88,3 +88,15 @@ Optional harness: `frontend/` or `scripts/smoke_test.sh` (script assumes open re
 ## Health
 
 `GET /api/v1/health/` — use for load balancer probes.
+
+## OpenAPI / schema docs
+
+Beta settings inherit the same OpenAPI routes as base (no lockdown in Phase E):
+
+| Path | Purpose |
+|------|---------|
+| `/api/docs/` | Swagger UI (drf-spectacular) |
+| `/api/redoc/` | ReDoc |
+| `/api/schema/` | OpenAPI schema |
+
+Protect at the edge (VPN / private network) if you do not want schema public on a hosted beta.

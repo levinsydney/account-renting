@@ -1,4 +1,4 @@
-"""Listing availability: hold claim/release (and later rent/expire).
+"""Listing availability: claim, expire hold, assert free for pay, on_paid/cancelled/released.
 
 See CONTEXT.md Listing availability; ADR 0016.
 """

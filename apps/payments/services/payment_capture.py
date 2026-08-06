@@ -11,6 +11,7 @@ from apps.listings.services.availability import (
     assert_free_for_pay,
 )
 from apps.orders.errors import OrderPayError
+from apps.orders.models import Order
 from apps.payments.models import Payment
 from common.errors import DomainError
 
@@ -23,7 +24,7 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
     """Idempotent: assert listing free, mark Order paid, then Payment succeeded.
 
     On Order/listing failure, Payment is marked failed (committed) then the
-    domain error is re-raised outside the write transaction.
+    domain error is re-raised outside the write transaction as PaymentCaptureError.
     """
     failure: Exception | None = None
 
@@ -35,6 +36,10 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
         )
 
         if payment.status == Payment.Status.SUCCEEDED:
+            # Already captured and order advanced — pure no-op (listing may be rented).
+            if payment.order.status != Order.Status.PENDING:
+                return payment
+            # Recovery: Payment succeeded but Order still pending.
             try:
                 assert_free_for_pay(listing=payment.order.listing)
                 payment.order.mark_as_paid()
@@ -51,11 +56,11 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
         except ListingAvailabilityError as exc:
             payment.status = Payment.Status.FAILED
             payment.save(update_fields=["status", "updated_at"])
-            failure = OrderPayError(exc.message)
+            failure = PaymentCaptureError(exc.message)
         except OrderPayError as exc:
             payment.status = Payment.Status.FAILED
             payment.save(update_fields=["status", "updated_at"])
-            failure = exc
+            failure = PaymentCaptureError(exc.message)
         else:
             payment.status = Payment.Status.SUCCEEDED
             payment.succeeded_at = timezone.now()

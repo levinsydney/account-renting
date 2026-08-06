@@ -44,3 +44,11 @@ def test_catalog_does_not_import_listings_for_resolve() -> None:
     for mod in (ps, ro, views):
         src = open(mod.__file__).read()
         assert "apps.listings" not in src
+
+
+def test_listings_create_does_not_reexport_catalog_validation_error() -> None:
+    """CatalogValidationError lives in catalog; listings create is not a re-export surface."""
+    import apps.listings.services.create as create_mod
+
+    assert "CatalogValidationError" not in getattr(create_mod, "__all__", ())
+    assert not hasattr(create_mod, "CatalogValidationError")

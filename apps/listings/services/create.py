@@ -5,7 +5,6 @@ from decimal import Decimal
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
-from apps.catalog.errors import CatalogValidationError
 from apps.catalog.models import Offering
 from apps.catalog.services.publish_schema import (
     effective_listing_schema,
@@ -91,9 +90,7 @@ def create_listing(
     )
 
 
-# Re-export for any remaining imports that expected resolve here (prefer catalog).
 __all__ = [
     "ListingValidationError",
-    "CatalogValidationError",
     "create_listing",
 ]
