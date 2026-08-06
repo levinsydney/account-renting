@@ -31,6 +31,13 @@ class Order(LifecycleModel):
         SAFETY_FRAUD = "safety_fraud", "Safety / fraud"
         OTHER = "other", "Other"
 
+    class CancelSource(models.TextChoices):
+        """Why a pending Order was cancelled (signal kwargs, not a DB column)."""
+
+        BUYER = "buyer", "Buyer"
+        SUPERSEDED = "superseded", "Superseded"
+        HOLD_EXPIRED = "hold_expired", "Hold expired"
+
     # Statuses that count as "post-payment active" for force-cancel eligibility
     _FORCE_CANCELLABLE = (
         Status.PAID,
@@ -348,7 +355,40 @@ class Order(LifecycleModel):
         order.status = Order.Status.CANCELLED
         order.save(update_fields=["status", "updated_at"])
         self.refresh_from_db()
-        order_cancelled.send(sender=self.__class__, order=self)
+        order_cancelled.send(
+            sender=self.__class__,
+            order=self,
+            source=Order.CancelSource.BUYER,
+        )
+        return self
+
+    @transaction.atomic
+    def cancel_superseded(self) -> "Order":
+        """System: pending cancelled because another Order on the Listing paid."""
+        return self._system_cancel_pending(source=Order.CancelSource.SUPERSEDED)
+
+    @transaction.atomic
+    def cancel_hold_expired(self) -> "Order":
+        """System: pending cancelled because ListingReservation timed out."""
+        return self._system_cancel_pending(source=Order.CancelSource.HOLD_EXPIRED)
+
+    def _system_cancel_pending(self, *, source: str) -> "Order":
+        from apps.orders.errors import OrderCancelError
+        from apps.orders.signals import order_cancelled
+
+        order = Order.objects.select_for_update().get(pk=self.pk)
+        if order.status != Order.Status.PENDING:
+            raise OrderCancelError(
+                f"Cannot system-cancel order in status={order.status}."
+            )
+        order.status = Order.Status.CANCELLED
+        order.save(update_fields=["status", "updated_at"])
+        self.refresh_from_db()
+        order_cancelled.send(
+            sender=self.__class__,
+            order=self,
+            source=source,
+        )
         return self
 
     @transaction.atomic
