@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from apps.catalog.models import Offering
-from apps.listings.services.create import ListingValidationError
+from apps.catalog.errors import CatalogValidationError
 
 _ALLOWED_TYPES = frozenset({"string", "text", "integer", "decimal", "boolean", "enum"})
 
@@ -53,14 +53,14 @@ def validate_listing_attributes(
     """Validate and coerce attributes against schema. Unknown keys rejected."""
     attrs = dict(attributes or {})
     if not isinstance(attrs, dict):
-        raise ListingValidationError(
+        raise CatalogValidationError(
             "attributes must be an object.", field="attributes"
         )
 
     schema_keys = {str(f["key"]) for f in schema}
     for key in attrs:
         if key not in schema_keys:
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"Unknown attribute '{key}'.",
                 field=f"attributes.{key}",
             )
@@ -75,7 +75,7 @@ def validate_listing_attributes(
 
         if key not in attrs or attrs[key] is None:
             if required:
-                raise ListingValidationError(
+                raise CatalogValidationError(
                     f"{field.get('label', key)} is required.",
                     field=f"attributes.{key}",
                 )
@@ -84,10 +84,10 @@ def validate_listing_attributes(
         raw = attrs[key]
         try:
             value = _coerce_value(raw, ftype, field)
-        except ListingValidationError as exc:
+        except CatalogValidationError as exc:
             # re-raise with field path if not already
             if exc.field is None:
-                raise ListingValidationError(exc.message, field=f"attributes.{key}") from exc
+                raise CatalogValidationError(exc.message, field=f"attributes.{key}") from exc
             raise
 
         cleaned[key] = value
@@ -101,22 +101,22 @@ def _coerce_value(raw: Any, ftype: str, field: dict) -> Any:
 
     if ftype in ("string", "text"):
         if not isinstance(raw, str):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} must be a string.", field=f"attributes.{key}"
             )
         if "min" in field and len(raw) < int(field["min"]):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is too short.", field=f"attributes.{key}"
             )
         if "max" in field and len(raw) > int(field["max"]):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is too long.", field=f"attributes.{key}"
             )
         return raw
 
     if ftype == "boolean":
         if not isinstance(raw, bool):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} must be a boolean.", field=f"attributes.{key}"
             )
         return raw
@@ -129,15 +129,15 @@ def _coerce_value(raw: Any, ftype: str, field: dict) -> Any:
             elif isinstance(raw, str) and raw.lstrip("-").isdigit():
                 raw = int(raw)
             else:
-                raise ListingValidationError(
+                raise CatalogValidationError(
                     f"{label} must be an integer.", field=f"attributes.{key}"
                 )
         if "min" in field and raw < int(field["min"]):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is below minimum.", field=f"attributes.{key}"
             )
         if "max" in field and raw > int(field["max"]):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is above maximum.", field=f"attributes.{key}"
             )
         return int(raw)
@@ -146,15 +146,15 @@ def _coerce_value(raw: Any, ftype: str, field: dict) -> Any:
         try:
             val = Decimal(str(raw))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} must be a decimal number.", field=f"attributes.{key}"
             ) from exc
         if "min" in field and val < Decimal(str(field["min"])):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is below minimum.", field=f"attributes.{key}"
             )
         if "max" in field and val > Decimal(str(field["max"])):
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} is above maximum.", field=f"attributes.{key}"
             )
         return str(val)
@@ -162,12 +162,12 @@ def _coerce_value(raw: Any, ftype: str, field: dict) -> Any:
     if ftype == "enum":
         options = field.get("options") or []
         if raw not in options:
-            raise ListingValidationError(
+            raise CatalogValidationError(
                 f"{label} must be one of the allowed options.",
                 field=f"attributes.{key}",
             )
         return raw
 
-    raise ListingValidationError(
+    raise CatalogValidationError(
         f"{label} has unsupported type.", field=f"attributes.{key}"
     )

@@ -4,13 +4,10 @@ from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.utils import timezone
 
 from apps.listings.models import Listing
-from apps.orders.deadline_policy import (
-    compute_reservation_expires_at,
-    enforce_completion_deadlines,
-)
+from apps.listings.services.availability import claim
+from apps.orders.deadline_policy import enforce_completion_deadlines
 from apps.orders.errors import OrderValidationError
 from apps.orders.models import Order
 
@@ -66,39 +63,14 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
             field="listing_id",
         )
 
-    # Sweep expired reservations for this listing (check-on-read) and
-    # cancel any associated pending orders so the hold can be claimed.
-    from apps.listings.models import ListingReservation
-
-    now = timezone.now()
-    expired = ListingReservation.objects.filter(
-        listing=listing,
-        expires_at__lt=now,
-    )
-    for reservation in expired:
-        for pending in Order.objects.filter(
-            listing_id=reservation.listing_id,
-            buyer_id=reservation.buyer_id,
-            status=Order.Status.PENDING,
-        ):
-            pending.cancel(pending.buyer)
-        ListingReservation.objects.filter(pk=reservation.pk).delete()
-
-    # Exclusive hold: reject if another (or same) unexpired reservation exists
-    if ListingReservation.objects.filter(
-        listing=listing,
-        expires_at__gte=now,
-    ).exists():
-        raise OrderValidationError(
-            "This listing is temporarily reserved. Try again later.",
-            field="listing_id",
-        )
-
     offering = listing.offering
     commission_rate = offering.commission_rate
     handling_fee_rate = offering.handling_fee_rate
     commission_amount = (listing.rent * commission_rate).quantize(_TWO_PLACES)
     handling_fee_amount = (listing.rent * handling_fee_rate).quantize(_TWO_PLACES)
+
+    # Exclusive ListingReservation (Listing availability); same txn as create.
+    claim(listing=listing, buyer=buyer)
 
     order = Order.objects.create(
         listing=listing,
@@ -112,12 +84,6 @@ def place_order(*, buyer: AbstractBaseUser, listing: Listing) -> Order:
         handling_fee_rate=handling_fee_rate,
         handling_fee_amount=handling_fee_amount,
         status=Order.Status.PENDING,
-    )
-
-    ListingReservation.objects.create(
-        listing=listing,
-        buyer=buyer,
-        expires_at=compute_reservation_expires_at(now=now),
     )
 
     return order

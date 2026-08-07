@@ -16,7 +16,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.settlement import on_order_completed
+from apps.payments.services.outbound_disbursement import on_order_completed
 
 User = get_user_model()
 

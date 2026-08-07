@@ -1,7 +1,7 @@
 """Empirical Challenger Stress Tests for Core Domain Workflows.
 
 Covers full lifecycle state transitions, invalid transitions, concurrency invariants,
-payment settlement idempotency, listing release signals, and disbursement triggering.
+inbound payment and outbound disbursement idempotency, listing release signals, and disbursement triggering.
 """
 
 from datetime import timedelta
@@ -24,7 +24,6 @@ from apps.orders.errors import (
     OrderConfirmLoginError,
     OrderForceCancelError,
     OrderPayError,
-    OrderValidationError,
 )
 from apps.orders.models import Order
 from apps.orders.services import complete_expired_orders, place_order
@@ -131,11 +130,11 @@ def test_full_order_happy_path(active_listing, buyer1, seller) -> None:
 @pytest.mark.django_db
 def test_sibling_orders_cancellation_on_payment(active_listing, buyer1, buyer2) -> None:
     """Paying one order cancels race-sibling pending rows for the same listing."""
-    from apps.orders.errors import OrderValidationError
+    from apps.listings.services.availability import ListingAvailabilityError
 
     order1 = place_order(buyer=buyer1, listing=active_listing)
     # Exclusive reservation blocks place_order for buyer2
-    with pytest.raises(OrderValidationError, match="temporarily reserved"):
+    with pytest.raises(ListingAvailabilityError, match="temporarily reserved"):
         place_order(buyer=buyer2, listing=active_listing)
 
     # Race sibling (ORM insert outside place_order)

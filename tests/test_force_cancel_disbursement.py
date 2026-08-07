@@ -12,8 +12,8 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.orders.settlement_recipes import SettlementRecipe
-from apps.payments.services.settlement import on_order_force_cancelled
+from apps.orders.disbursement_recipes import DisbursementRecipe
+from apps.payments.services.outbound_disbursement import on_order_force_cancelled
 
 User = get_user_model()
 
@@ -71,7 +71,7 @@ def test_force_cancel_full_refund_idempotent(api_client) -> None:
     order = _paid_order(api_client)
     order.force_cancel("seller_fault")
     on_order_force_cancelled(
-        order=order, recipe=SettlementRecipe.FULL_REFUND_TO_BUYER.value
+        order=order, recipe=DisbursementRecipe.FULL_REFUND_TO_BUYER.value
     )
     assert (
         Disbursement.objects.filter(
@@ -110,7 +110,7 @@ def test_no_disbursement_without_successful_payment(api_client) -> None:
     Order.objects.filter(pk=order.pk).update(status=Order.Status.CANCELLED)
     order.refresh_from_db()
     result = on_order_force_cancelled(
-        order=order, recipe=SettlementRecipe.FULL_REFUND_TO_BUYER.value
+        order=order, recipe=DisbursementRecipe.FULL_REFUND_TO_BUYER.value
     )
     assert result is None
     assert not Disbursement.objects.filter(order=order).exists()

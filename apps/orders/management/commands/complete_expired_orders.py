@@ -7,7 +7,7 @@ from apps.orders.services import complete_expired_orders
 
 
 class Command(BaseCommand):
-    help = "Complete rental orders whose ends_at has passed (Phase A timer)."
+    help = "Complete rental orders whose ends_at has passed (check-on-read / passive timer)."
 
     def handle(self, *args, **options):
         count = complete_expired_orders()

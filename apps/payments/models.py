@@ -58,7 +58,7 @@ class Disbursement(LifecycleModel):
     class Type(models.TextChoices):
         DEPOSIT_REFUND = "deposit_refund", "Deposit refund"
         SELLER_PAYOUT = "seller_payout", "Seller payout"
-        FULL_REFUND = "full_refund", "Full refund (rent + deposit)"
+        FULL_REFUND = "full_refund", "Full refund (rent + handling + deposit)"
         CANCELLATION_PAYOUT_TO_SELLER = "cancellation_payout_to_seller", "Cancellation payout to seller"
 
     class Status(models.TextChoices):

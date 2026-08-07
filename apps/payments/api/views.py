@@ -15,7 +15,7 @@ from apps.payments.models import Payment
 from apps.payments.services.checkout import create_order_payment
 from apps.payments.gateways.alipay import alipay_is_configured
 from apps.payments.gateways.wechat import wechat_is_configured
-from apps.payments.services.settle import (
+from apps.payments.services.inbound_payment import (
     mark_payment_succeeded,
     mark_payment_succeeded_by_external_id,
 )
@@ -53,13 +53,20 @@ class PaymentDetailView(APIView):
 class FakePaymentWebhookView(APIView):
     """Dev/stub webhook: mark Fake payment succeeded.
 
-    When DEBUG is False, requires header X-Fake-Payment-Secret matching settings.
+    Only when ``PAYMENT_GATEWAY=fake``. Secret header required when
+    ``FAKE_PAYMENT_WEBHOOK_SECRET`` is non-empty.
     """
 
     permission_classes = [AllowAny]
     authentication_classes: list = []
 
     def post(self, request: Request) -> Response:
+        if settings.PAYMENT_GATEWAY != "fake":
+            raise PermissionDenied(
+                "Fake payment webhook is disabled when "
+                f"PAYMENT_GATEWAY={settings.PAYMENT_GATEWAY!r} (must be 'fake')."
+            )
+
         # If a secret is configured, require it. Empty secret = open stub (dev/tests).
         expected = getattr(settings, "FAKE_PAYMENT_WEBHOOK_SECRET", "") or ""
         if expected:

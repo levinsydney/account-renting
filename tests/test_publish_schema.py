@@ -12,7 +12,8 @@ from apps.catalog.services.publish_schema import (
     validate_listing_attributes,
 )
 from apps.listings.models import Listing
-from apps.listings.services.create import ListingValidationError, create_listing
+from apps.catalog.errors import CatalogValidationError
+from apps.listings.services.create import create_listing
 
 User = get_user_model()
 
@@ -62,19 +63,19 @@ def test_validate_required_and_types(rental_offering) -> None:
         {"key": "hav_coin", "label": "Coins", "type": "integer", "required": True, "min": 0},
         {"key": "tier", "label": "Tier", "type": "enum", "required": False, "options": ["S", "A"]},
     ]
-    with pytest.raises(ListingValidationError) as exc:
+    with pytest.raises(CatalogValidationError) as exc:
         validate_listing_attributes({}, schema)
     assert exc.value.field == "attributes.hav_coin"
 
-    with pytest.raises(ListingValidationError) as exc:
+    with pytest.raises(CatalogValidationError) as exc:
         validate_listing_attributes({"hav_coin": "nope"}, schema)
     assert exc.value.field == "attributes.hav_coin"
 
-    with pytest.raises(ListingValidationError) as exc:
+    with pytest.raises(CatalogValidationError) as exc:
         validate_listing_attributes({"hav_coin": 1, "tier": "Z"}, schema)
     assert exc.value.field == "attributes.tier"
 
-    with pytest.raises(ListingValidationError) as exc:
+    with pytest.raises(CatalogValidationError) as exc:
         validate_listing_attributes({"hav_coin": 1, "extra": 1}, schema)
     assert "unknown" in exc.value.message.lower() or exc.value.field == "attributes.extra"
 
@@ -112,7 +113,7 @@ def test_create_listing_rejects_bad_attributes(seller, rental_offering) -> None:
     ]
     rental_offering.service_type.save()
 
-    with pytest.raises(ListingValidationError) as exc:
+    with pytest.raises(CatalogValidationError) as exc:
         create_listing(
             seller=seller,
             game_id=rental_offering.game_id,

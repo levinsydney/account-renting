@@ -1,6 +1,8 @@
 """Auth and current-user HTTP adapters."""
 
+from django.conf import settings
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,9 +18,17 @@ from apps.users.services.registration import register_user
 
 
 class RegisterView(APIView):
+    """Username/password self-register — **dev/test identity shim only**.
+
+    Product auth is SMS / WeChat (placeholders). Disable via
+    ``ALLOW_OPEN_REGISTRATION=False`` (beta/production default).
+    """
+
     permission_classes = [AllowAny]
 
     def post(self, request: Request) -> Response:
+        if not settings.ALLOW_OPEN_REGISTRATION:
+            raise PermissionDenied("Open registration is disabled.")
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = register_user(

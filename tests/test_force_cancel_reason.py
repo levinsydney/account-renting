@@ -14,7 +14,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.errors import OrderForceCancelError
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
-from apps.payments.services.settlement import execute
+from apps.payments.services.outbound_disbursement import execute
 from apps.users.services.wallet import get_or_create_profile
 
 User = get_user_model()
@@ -163,16 +163,16 @@ def test_report_mismatch_creates_full_refund(api_client, offering) -> None:
 
 @pytest.mark.django_db
 def test_force_cancel_disbursements_idempotent(api_client, offering) -> None:
-    from apps.orders.settlement_recipes import SettlementRecipe
-    from apps.payments.services.settlement import on_order_force_cancelled
+    from apps.orders.disbursement_recipes import DisbursementRecipe
+    from apps.payments.services.outbound_disbursement import on_order_force_cancelled
 
     order = _paid_order(api_client, offering)
     order.force_cancel("buyer_fault")
     on_order_force_cancelled(
-        order=order, recipe=SettlementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value
+        order=order, recipe=DisbursementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value
     )
     on_order_force_cancelled(
-        order=order, recipe=SettlementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value
+        order=order, recipe=DisbursementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value
     )
     assert (
         Disbursement.objects.filter(

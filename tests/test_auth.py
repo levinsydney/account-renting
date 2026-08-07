@@ -28,6 +28,19 @@ def test_register_creates_user(api_client: APIClient) -> None:
 
 
 @pytest.mark.django_db
+def test_register_closed_does_not_create_user(api_client: APIClient, settings) -> None:
+    """Open password register is a dev/test identity shim; beta can close it."""
+    settings.ALLOW_OPEN_REGISTRATION = False
+    response = api_client.post(
+        reverse("auth-register"),
+        {"username": "blocked_user", "password": "secure-pass-123"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+    assert User.objects.filter(username="blocked_user").exists() is False
+
+
+@pytest.mark.django_db
 def test_login_returns_jwt_pair(api_client: APIClient) -> None:
     User.objects.create_user(username="buyer1", password="secure-pass-123")
     url = reverse("auth-token")

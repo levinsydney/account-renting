@@ -9,6 +9,7 @@ PASSWORD_HASHERS = [
 ]
 FAKE_PAYMENT_WEBHOOK_SECRET = ""  # open stub in tests
 ALLOW_LEGACY_ONE_SHOT_PAY = True  # many suite tests still use one-shot pay
+ALLOW_OPEN_REGISTRATION = True  # auth suite + smoke create Users via API
 
 # Celery: execute tasks synchronously in tests (no broker needed)
 CELERY_TASK_ALWAYS_EAGER = True

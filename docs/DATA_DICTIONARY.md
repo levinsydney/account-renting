@@ -201,7 +201,7 @@ Order-scoped QR image. Fields: `order` (FK PROTECT), `image` (FileField), `uploa
 
 ---
 
-## Payments & Settlement Context
+## Payments & outbound disbursement Context
 
 ### `Payment` *(extends LifecycleModel)*
 
