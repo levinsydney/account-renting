@@ -11,7 +11,7 @@ Listing hold (`ListingReservation`), `active`/`rented`, and first-pay sibling ev
 ## Decision
 
 - **Name:** **Listing availability** (not “occupancy”). Lives in the **listings** app.
-- **Scope:** hold claim/release/expire; Listing `active` ↔ `rented`; first-pay sibling eviction. **Out:** Buyer concurrency caps, Settlement, full Order FSM, frontend (ADR 0015).
+- **Scope:** hold claim/release/expire; Listing `active` ↔ `rented`; first-pay sibling eviction. **Out:** Buyer concurrency caps, outbound disbursement (ADR 0014), full Order FSM, frontend (ADR 0015).
 - **Call style (hybrid):**
   - **Direct** from Order intake/pay in the same DB transaction: `claim` on place; `assert_free_for_pay` from `mark_as_paid`.
   - **Signals** for aftermath: thin adapters on `order_paid`, `order_cancelled`, `order_completed`, `order_force_cancelled` → `on_paid` / `on_cancelled` / `on_released`.

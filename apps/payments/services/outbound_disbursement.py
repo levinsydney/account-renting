@@ -1,4 +1,4 @@
-"""Settlement: money-out queue, Manager execute/reject, refunded honesty.
+"""Outbound disbursement: money-out queue, Manager execute/reject, refunded honesty.
 
 Scope: money-out only. Checkout / webhook / mark_as_paid live elsewhere.
 
@@ -16,8 +16,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.orders.disbursement_recipes import DisbursementRecipe
 from apps.orders.models import Order
-from apps.orders.settlement_recipes import SettlementRecipe
 from apps.payments.gateways import RefundRequest, get_payment_gateway
 from apps.payments.models import Disbursement, Payment
 from apps.users.services.wallet import credit_balance
@@ -31,7 +31,7 @@ _BUYER_BOUND_TYPES = frozenset({
     Disbursement.Type.FULL_REFUND,
 })
 
-# Snapshot fields Settlement may use for money math (place-time freezes).
+# Snapshot fields outbound disbursement may use for money math (place-time freezes).
 # Not a hard runtime check — documentation of the allow-list (Decision 5).
 _ORDER_MONEY_SNAPSHOT_FIELDS = (
     "rent",
@@ -43,7 +43,7 @@ _ORDER_MONEY_SNAPSHOT_FIELDS = (
 )
 
 
-class SettlementError(DomainError):
+class OutboundDisbursementError(DomainError):
     """Money-out policy / execution failure."""
 
 
@@ -114,7 +114,7 @@ def on_order_completed(*, order: Order) -> list[Disbursement]:
 def on_order_force_cancelled(
     *, order: Order, recipe: str
 ) -> Disbursement | None:
-    """Queue money-out for a force-cancelled order from a settlement recipe.
+    """Queue money-out for a force-cancelled order from a disbursement recipe.
 
     Recipes (Order lifecycle owns mapping from ForceCancelReason):
       full_refund_to_buyer → full_refund (rent + handling + deposit)
@@ -130,7 +130,7 @@ def on_order_force_cancelled(
     if payment is None:
         return None
 
-    if recipe == SettlementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value:
+    if recipe == DisbursementRecipe.CANCELLATION_PAYOUT_TO_SELLER.value:
         payout = (order.rent * (Decimal("1") - order.commission_rate)).quantize(
             _TWO_PLACES
         )
@@ -151,7 +151,7 @@ def on_order_force_cancelled(
         )
         return d
 
-    if recipe == SettlementRecipe.FULL_REFUND_TO_BUYER.value:
+    if recipe == DisbursementRecipe.FULL_REFUND_TO_BUYER.value:
         amount = order.rent + order.handling_fee_amount + order.deposit
         if amount <= 0:
             return None
@@ -169,14 +169,16 @@ def on_order_force_cancelled(
         )
         return d
 
-    raise SettlementError(f"Unknown settlement recipe: {recipe}.")
+    raise OutboundDisbursementError(f"Unknown disbursement recipe: {recipe}.")
 
 
 @transaction.atomic
 def reject(*, disbursement: Disbursement, reason: str = "") -> Disbursement:
     d = Disbursement.objects.select_for_update().get(pk=disbursement.pk)
     if d.status != Disbursement.Status.PENDING_APPROVAL:
-        raise SettlementError("Only pending_approval disbursements can be rejected.")
+        raise OutboundDisbursementError(
+            "Only pending_approval disbursements can be rejected."
+        )
     d.status = Disbursement.Status.REJECTED
     d.rejection_reason = reason or "Rejected by manager"
     d.save(update_fields=["status", "rejection_reason", "updated_at"])
@@ -198,7 +200,9 @@ def execute(*, disbursement: Disbursement) -> Disbursement:
         Disbursement.Status.APPROVED,
         Disbursement.Status.FAILED,
     ):
-        raise SettlementError(f"Cannot execute disbursement in status={d.status}.")
+        raise OutboundDisbursementError(
+            f"Cannot execute disbursement in status={d.status}."
+        )
 
     now = timezone.now()
     if d.status == Disbursement.Status.PENDING_APPROVAL:
@@ -218,8 +222,8 @@ def execute(*, disbursement: Disbursement) -> Disbursement:
         ):
             credit_balance(user=d.user, amount=d.amount)
         else:
-            raise SettlementError(f"Unknown disbursement type={d.type}.")
-    except SettlementError:
+            raise OutboundDisbursementError(f"Unknown disbursement type={d.type}.")
+    except OutboundDisbursementError:
         d.status = Disbursement.Status.FAILED
         d.save(update_fields=["status", "updated_at"])
         raise
@@ -227,7 +231,7 @@ def execute(*, disbursement: Disbursement) -> Disbursement:
         d.status = Disbursement.Status.FAILED
         d.notes = (d.notes + f" | execute error: {exc}")[:255]
         d.save(update_fields=["status", "notes", "updated_at"])
-        raise SettlementError(str(exc)) from exc
+        raise OutboundDisbursementError(str(exc)) from exc
 
     d.status = Disbursement.Status.EXECUTED
     d.executed_at = timezone.now()
@@ -251,7 +255,7 @@ def _execute_gateway_refund(d: Disbursement) -> None:
             .first()
         )
     if payment is None or not payment.external_id:
-        raise SettlementError("No succeeded payment to refund against.")
+        raise OutboundDisbursementError("No succeeded payment to refund against.")
 
     gateway = get_payment_gateway()
     result = gateway.refund(
@@ -262,7 +266,7 @@ def _execute_gateway_refund(d: Disbursement) -> None:
         )
     )
     if result.status != "succeeded":
-        raise SettlementError("Gateway refund failed.")
+        raise OutboundDisbursementError("Gateway refund failed.")
     d.external_refund_id = result.external_refund_id
 
 
@@ -288,5 +292,3 @@ def maybe_mark_order_refunded(*, disbursement: Disbursement) -> None:
 
     if all_executed:
         order.mark_refunded()
-
-

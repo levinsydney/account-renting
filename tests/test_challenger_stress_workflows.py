@@ -1,7 +1,7 @@
 """Empirical Challenger Stress Tests for Core Domain Workflows.
 
 Covers full lifecycle state transitions, invalid transitions, concurrency invariants,
-payment settlement idempotency, listing release signals, and disbursement triggering.
+inbound payment and outbound disbursement idempotency, listing release signals, and disbursement triggering.
 """
 
 from datetime import timedelta

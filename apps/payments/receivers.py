@@ -1,15 +1,15 @@
-"""Signal adapters into Settlement (policy-free)."""
+"""Signal adapters into outbound disbursement (policy-free)."""
 
 from django.dispatch import receiver
 
+from apps.orders.disbursement_recipes import DisbursementRecipe
 from apps.orders.signals import order_completed, order_force_cancelled
-from apps.payments.signals import disbursement_executed
-from apps.payments.services.settlement import (
+from apps.payments.services.outbound_disbursement import (
     maybe_mark_order_refunded,
     on_order_completed,
     on_order_force_cancelled,
 )
-from apps.orders.settlement_recipes import SettlementRecipe
+from apps.payments.signals import disbursement_executed
 
 
 @receiver(order_completed)
@@ -21,11 +21,11 @@ def handle_order_completed_disbursements(sender, order, **kwargs):
 def handle_order_force_cancelled_disbursement(
     sender, order, reason=None, recipe=None, **kwargs
 ):
-    """Queue money-out from settlement recipe (Order maps reason → recipe)."""
+    """Queue money-out from disbursement recipe (Order maps reason → recipe)."""
     if recipe is None:
         # Defensive: older emitters without recipe — treat as buyer full refund
         # only if reason missing too would be wrong; prefer explicit recipe.
-        recipe = SettlementRecipe.FULL_REFUND_TO_BUYER.value
+        recipe = DisbursementRecipe.FULL_REFUND_TO_BUYER.value
     on_order_force_cancelled(order=order, recipe=recipe)
 
 

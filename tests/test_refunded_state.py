@@ -15,7 +15,7 @@ from apps.listings.models import Listing
 from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
-from apps.payments.services.settlement import execute
+from apps.payments.services.outbound_disbursement import execute
 from apps.users.services.wallet import get_or_create_profile
 
 User = get_user_model()

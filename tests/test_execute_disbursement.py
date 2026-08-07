@@ -16,7 +16,7 @@ from apps.listings.services.lifecycle import approve_listing
 from apps.orders.models import Order
 from apps.payments.models import Disbursement
 
-from apps.payments.services.settlement import SettlementError, execute, reject
+from apps.payments.services.outbound_disbursement import OutboundDisbursementError, execute, reject
 from apps.users.services.wallet import get_or_create_profile
 
 User = get_user_model()
@@ -153,5 +153,5 @@ def test_cannot_reject_executed(api_client) -> None:
         order=order, type=Disbursement.Type.SELLER_PAYOUT
     )
     execute(disbursement=payout)
-    with pytest.raises(SettlementError):
+    with pytest.raises(OutboundDisbursementError):
         reject(disbursement=payout)

@@ -304,12 +304,12 @@ class Order(LifecycleModel):
                 "Asset mismatch can only be reported during asset verification."
             )
 
-        from apps.orders.settlement_recipes import (
-            settlement_recipe_for_force_cancel_reason,
+        from apps.orders.disbursement_recipes import (
+            disbursement_recipe_for_force_cancel_reason,
         )
 
         reason = Order.ForceCancelReason.SELLER_FAULT.value
-        recipe = settlement_recipe_for_force_cancel_reason(reason)
+        recipe = disbursement_recipe_for_force_cancel_reason(reason)
         order.status = Order.Status.CANCELLED
         order.force_cancel_reason = reason
         order.save(update_fields=["status", "force_cancel_reason", "updated_at"])
@@ -402,14 +402,14 @@ class Order(LifecycleModel):
     def force_cancel(self, reason: str) -> "Order":
         """Manager force-cancels a post-payment order with a reason.
 
-        Reason is blame (audit). Money path is the settlement *recipe*
-        mapped from reason (see settlement_recipes); Settlement never
-        re-interprets ForceCancelReason.
+        Reason is blame (audit). Money path is the disbursement *recipe*
+        mapped from reason (see disbursement_recipes); outbound disbursement
+        never re-interprets ForceCancelReason.
         """
-        from apps.orders.errors import OrderForceCancelError
-        from apps.orders.settlement_recipes import (
-            settlement_recipe_for_force_cancel_reason,
+        from apps.orders.disbursement_recipes import (
+            disbursement_recipe_for_force_cancel_reason,
         )
+        from apps.orders.errors import OrderForceCancelError
         from apps.orders.signals import order_force_cancelled
 
         order = Order.objects.select_for_update().get(pk=self.pk)
@@ -426,7 +426,7 @@ class Order(LifecycleModel):
                 "Reason 'other' is not allowed for force-cancel."
             )
 
-        recipe = settlement_recipe_for_force_cancel_reason(reason)
+        recipe = disbursement_recipe_for_force_cancel_reason(reason)
 
         order.status = Order.Status.CANCELLED
         order.force_cancel_reason = reason

@@ -15,7 +15,7 @@ from apps.payments.models import Payment
 from apps.payments.services.checkout import create_order_payment
 from apps.payments.gateways.alipay import alipay_is_configured
 from apps.payments.gateways.wechat import wechat_is_configured
-from apps.payments.services.payment_capture import (
+from apps.payments.services.inbound_payment import (
     mark_payment_succeeded,
     mark_payment_succeeded_by_external_id,
 )

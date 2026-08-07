@@ -1,6 +1,6 @@
-"""Payment capture (money-in): mark Payment succeeded and drive Order paid.
+"""Inbound payment (money-in): mark Payment succeeded and drive Order paid.
 
-Not Settlement (money-out). See CONTEXT.md Payment capture; ADR 0018.
+Not outbound disbursement (money-out). See CONTEXT.md Inbound payment; ADR 0018 / 0019.
 """
 
 from django.db import transaction
@@ -16,15 +16,15 @@ from apps.payments.models import Payment
 from common.errors import DomainError
 
 
-class PaymentCaptureError(DomainError):
-    """Money-in capture failure."""
+class InboundPaymentError(DomainError):
+    """Money-in (inbound payment) failure."""
 
 
 def mark_payment_succeeded(*, payment: Payment) -> Payment:
     """Idempotent: assert listing free, mark Order paid, then Payment succeeded.
 
     On Order/listing failure, Payment is marked failed (committed) then the
-    domain error is re-raised outside the write transaction as PaymentCaptureError.
+    domain error is re-raised outside the write transaction as InboundPaymentError.
     """
     failure: Exception | None = None
 
@@ -36,7 +36,7 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
         )
 
         if payment.status == Payment.Status.SUCCEEDED:
-            # Already captured and order advanced — pure no-op (listing may be rented).
+            # Already confirmed and order advanced — pure no-op (listing may be rented).
             if payment.order.status != Order.Status.PENDING:
                 return payment
             # Recovery: Payment succeeded but Order still pending.
@@ -48,7 +48,7 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
             return payment
 
         if payment.status == Payment.Status.FAILED:
-            raise PaymentCaptureError("Cannot succeed a failed payment.")
+            raise InboundPaymentError("Cannot succeed a failed payment.")
 
         try:
             assert_free_for_pay(listing=payment.order.listing)
@@ -56,11 +56,11 @@ def mark_payment_succeeded(*, payment: Payment) -> Payment:
         except ListingAvailabilityError as exc:
             payment.status = Payment.Status.FAILED
             payment.save(update_fields=["status", "updated_at"])
-            failure = PaymentCaptureError(exc.message)
+            failure = InboundPaymentError(exc.message)
         except OrderPayError as exc:
             payment.status = Payment.Status.FAILED
             payment.save(update_fields=["status", "updated_at"])
-            failure = PaymentCaptureError(exc.message)
+            failure = InboundPaymentError(exc.message)
         else:
             payment.status = Payment.Status.SUCCEEDED
             payment.succeeded_at = timezone.now()
@@ -84,5 +84,5 @@ def mark_payment_succeeded_by_external_id(
             external_id=external_id,
         )
     except Payment.DoesNotExist as exc:
-        raise PaymentCaptureError("Payment not found for external id.") from exc
+        raise InboundPaymentError("Payment not found for external id.") from exc
     return mark_payment_succeeded(payment=payment)

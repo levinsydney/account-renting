@@ -37,7 +37,7 @@ Use when a paid (or later) rental must stop with a money path.
 2. Action **force cancel with reason** (intermediate form).
 3. Choose **force-cancel reason** (blame/audit). Never use free text as the money type.
 
-| Force-cancel reason | Settlement recipe | Money-out |
+| Force-cancel reason | Disbursement recipe | Money-out |
 |---------------------|-------------------|-----------|
 | `buyer_fault` | `cancellation_payout_to_seller` | Seller gets rent net commission + deposit |
 | `seller_fault` | `full_refund_to_buyer` | Buyer full refund (rent + handling + deposit) |
@@ -46,7 +46,7 @@ Use when a paid (or later) rental must stop with a money path.
 | `safety_fraud` | `full_refund_to_buyer` | same (+ fraud note on parties) |
 | `other` | **Rejected** | Do not cancel — money path must never be ambiguous |
 
-Order maps reason → **Settlement recipe**; Settlement queues a **Disbursement** and does not re-interpret blame.
+Order maps reason → **Disbursement recipe**; Outbound disbursement queues a **Disbursement** and does not re-interpret blame.
 
 ---
 
@@ -60,7 +60,7 @@ Rental still completes at `ends_at` (timer / check-on-read / `complete_expired_o
 
 ---
 
-## 4. Settlement (money-out)
+## 4. Outbound disbursement (money-out)
 
 After **completed** or force-cancel with payment:
 

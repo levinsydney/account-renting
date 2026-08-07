@@ -1,6 +1,6 @@
-"""Payment capture (money-in) — issue #7.
+"""Inbound payment (money-in) — issue #7.
 
-Seam: mark_payment_succeeded / payment_capture module.
+Seam: mark_payment_succeeded / inbound_payment module.
 """
 
 from decimal import Decimal
@@ -15,8 +15,8 @@ from apps.orders.models import Order
 from apps.orders.services import place_order
 from apps.payments.models import Payment
 from apps.payments.services.checkout import create_order_payment
-from apps.payments.services.payment_capture import (
-    PaymentCaptureError,
+from apps.payments.services.inbound_payment import (
+    InboundPaymentError,
     mark_payment_succeeded,
 )
 
@@ -134,7 +134,7 @@ def test_capture_fails_when_listing_already_rented(buyer, seller, active_listing
         external_id="fake_race_cap",
         client_payload={},
     )
-    with pytest.raises(PaymentCaptureError, match="(?i)rent|active|free|avail"):
+    with pytest.raises(InboundPaymentError, match="(?i)rent|active|free|avail"):
         mark_payment_succeeded(payment=p2)
     p2.refresh_from_db()
     assert p2.status == Payment.Status.FAILED
@@ -147,7 +147,7 @@ def test_capture_cannot_succeed_failed_payment(buyer, seller, active_listing):
     payment = create_order_payment(order=order, buyer=buyer)
     payment.status = Payment.Status.FAILED
     payment.save(update_fields=["status"])
-    with pytest.raises(PaymentCaptureError, match="failed"):
+    with pytest.raises(InboundPaymentError, match="failed"):
         mark_payment_succeeded(payment=payment)
 
 
@@ -156,3 +156,5 @@ def test_no_settle_module():
     import importlib.util
 
     assert importlib.util.find_spec("apps.payments.services.settle") is None
+    assert importlib.util.find_spec("apps.payments.services.payment_capture") is None
+    assert importlib.util.find_spec("apps.payments.services.settlement") is None
